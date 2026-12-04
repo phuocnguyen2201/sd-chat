@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, View, type LayoutChangeEvent } from 'react-native';
-import { EllipsisVertical } from 'lucide-react-native';
+import EllipsisVertical from 'lucide-react-native/dist/esm/icons/ellipsis-vertical';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
 import { Heading } from '@/components/ui/heading';

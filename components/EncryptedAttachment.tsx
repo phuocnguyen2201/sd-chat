@@ -5,7 +5,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Text } from '@/components/ui/text';
 import { LinkText } from '@/components/ui/link';
 import { Icon } from '@/components/ui/icon';
-import { ArrowBigDown } from 'lucide-react-native';
+import ArrowBigDown from 'lucide-react-native/dist/esm/icons/arrow-big-down';
 import { AttachmentDescriptor, MessageEncryption } from '@/utility/securedMessage/secured';
 import { utilityFunction } from '@/utility/handleStorage';
 import { Files, Message } from '@/utility/types/supabse';

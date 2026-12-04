@@ -166,4 +166,13 @@ Android Hermes bundle: **11.7 MB** (4,280 modules, 16 MB of source).
 | css-tree + mdn-data | 0.6 MB | Pulled in by `react-native-svg/src/css/css.tsx` (SVG CSS support) |
 | tailwindcss | 0.1 MB | Pulled in at runtime by `@gluestack-ui/utils` (tailwind-plugin, use-break-point-value) |
 
+### Changes since the baseline
+Sizes are the exported `.hbc` file in bytes, `main` and the branch exported back to back on the same machine.
+
+| Date | Change | Before | After | Saved |
+|---|---|---|---|---|
+| 2026-12-04 | lucide icons imported per icon (`lucide-react-native/dist/esm/icons/<name>`), #150 | 11,985,334 | 10,040,288 | 1,945,046 (16%) |
+
+New icons must be imported the same way: `import Trash2Icon from 'lucide-react-native/dist/esm/icons/trash-2'`. The file name is the kebab-case icon name on lucide.dev, and `types/lucide-icons.d.ts` types it. One import from the package root brings all icons back.
+
 Bundle size mostly affects cold start (bytecode loading). Compare against Flashlight's `cold-start` scenario before and after any change.

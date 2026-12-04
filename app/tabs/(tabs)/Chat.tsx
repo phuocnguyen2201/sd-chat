@@ -23,7 +23,8 @@ import {
 } from '@/utility/securedMessage/ConversationKeyResolver';
 import { PeerKeyPins } from '@/utility/securedMessage/PeerKeyPins';
 import * as Notifications from 'expo-notifications';
-import { PlusCircleIcon, Trash2Icon } from 'lucide-react-native';
+import PlusCircleIcon from 'lucide-react-native/dist/esm/icons/circle-plus';
+import Trash2Icon from 'lucide-react-native/dist/esm/icons/trash-2';
 import { Icon } from '@/components/ui/icon';
 import CreateGroupChat from '@/components/CreateGroupChat';
 import { Conversation, UserProfile } from '@/utility/types/supabse';
