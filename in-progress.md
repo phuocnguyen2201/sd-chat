@@ -1,5 +1,15 @@
 # In Progress / Open Items
 
+## #32 post-quantum hybrid (2026-12-04): code + tests done on `security/pqc-hybrid`, nothing applied or shipped
+1. Review and open a PR from `security/pqc-hybrid`.
+2. `supabase db push` (applies `20261205000000`-`20261205000300`). Must come before the app ships: the new app reads and writes `wrap_version` / `kem_ciphertext`.
+3. `supabase functions deploy device-pairing` (not type-checked locally; run `deno check` first).
+4. Device checks: create a DM and a group between two updated accounts and confirm the rows are `wrap_version = 2`; an updated and an old account still chat (v1 rows); send, edit, forward show no signature warning; local QR pairing new-to-new works, and an old app on either side gets "Update needed"; Android push previews still show text.
+5. Run CryptoBench on a mid-range phone: if hybrid sign/verify is too slow, switch Ed25519 to `@noble/curves` first.
+6. **Open: conversation-key rotation.** Needs a key-epoch design (column on messages, per-epoch wrapped rows, multi-key local storage, pairing payload). Until then, existing conversations stay exposed to recordings of their v1 rows.
+7. Open: refuse v1 rows from peers with a pinned KEM key when reading? Fetch `pq_signature` for push previews?
+8. Later: stop writing v1, then drop v1 reading and `legacyKdfSha512` (`TODO(pqc)` in `secured.ts`).
+
 ## Dark mode sweep (2026-11-27): code done, device check pending
 1. In dark mode, check: Chat tab (search bar, borders), Create Group Chat panel (+ button), Forward Message panel (long-press a message → Forward), chat room input and the 🖼️/📎 buttons, Edit Chat Room avatar placeholder, the loading modal, and Manage Keys / Pairing Code / Enter Pairing Code / Crypto Bench card borders. Then switch back to light mode and check nothing changed.
 2. Run `toggle-darkmode.yaml`.

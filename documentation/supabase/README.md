@@ -167,6 +167,7 @@ A single POST endpoint, dispatched by an `action` field in the JSON body. All ac
 | `local-code-create` | old device | Same-room pairing gate (added 2026-09-15, commit `3104094`): issues a fresh 4-digit code for `local_pairing_codes`, one active per account (partial unique index; `409` if one already exists). |
 | `local-code-status` | either device | Polls the account's current code row (status, `expiresAt`, `lockedUntil`, `attempts`, verifying device's name). Returns `{ active: false }` once expired or absent. |
 | `local-code-verify` | new device | Submits the 4 digits. Atomic compare-and-swap on `attempts` so concurrent submits can't double-consume a try. Returns `{ verified: true }`, `{ verified: false, locked: true, retryAfterSeconds }`, or `{ verified: false, attemptsRemaining }` — all as HTTP 200, not an error, so the SDK doesn't drop the structured body. |
+| `local-code-kem` | old device | PQC step D: stores the sealed QR's ML-KEM ciphertext (2092 base64 characters, too big for the QR) on this device's verified code and resets its expiry to 3 minutes. `409` if no verified code from this device. |
 | `local-code-cancel` | old device | Deletes the account's pending code immediately. |
 
 #### Code generation
@@ -189,7 +190,9 @@ A single POST endpoint, dispatched by an `action` field in the JSON body. All ac
 #### Request Handling
 **Method**: POST only (plus `OPTIONS` for CORS preflight) — returns 405 for anything else, 401 if the JWT doesn't resolve to a user, 400 for malformed JSON or missing required fields.
 
-**Body shape**: `{ "action": "create" | "status" | "approve" | "confirm" | "fetch-key" | "cancel" | "local-code-create" | "local-code-status" | "local-code-verify" | "local-code-cancel", ...actionFields }`
+**Body shape**: `{ "action": "create" | "status" | "challenge" | "reveal" | "approve" | "deny" | "fetch-key" | "cancel" | "local-code-create" | "local-code-status" | "local-code-verify" | "local-code-kem" | "local-code-cancel", ...actionFields }`
+
+**Hybrid pairing fields** (PQC step D, not deployed yet): `create` and `local-code-verify` take an optional `kemPublicKey` (the new device's one-time ML-KEM-1024 key), `approve` an optional `kemCiphertext`; `status`, `local-code-status` and `fetch-key` return them. For a request with a KEM key, `reveal` checks the v2 commitment `H("sd-chat-remote-pairing-commit-v2" || K || SHA-256(KEM key) || Nn)`. The server accepts requests without them so older apps keep working during the rollout; the new app refuses X25519-only pairing itself, since only the devices can tell a downgrade.
 
 #### Error Handling
 - Every action validates its own required fields and returns 400 with a message on failure.
@@ -217,6 +220,17 @@ Migration `20261124000000_message_signatures.sql`:
 - `get_messages_with_reactions` is recreated to also return `signature` (a return-type change needs `drop` + `create`). It keeps `search_path = ''` from `20261123000100_pin_search_path.sql`, and EXECUTE stays limited to `authenticated`/`service_role`.
 
 Both column adds use `if not exists`: the columns were first added by hand on the live project.
+
+### Post-quantum hybrid (documentation/pqc-remediation.md, not applied yet)
+
+PostgreSQL regex bounds stop at 255, so every size check below is `char_length(...) = n` plus a base64 alphabet regex.
+
+- `20261205000000_pq_public_keys.sql`: `profiles.kem_public_key` (ML-KEM-1024, 2092 characters) and `profiles.pq_signing_public_key` (ML-DSA-87, 3456 characters). Owner-only writes come from the existing "Users can update own profile" policy, as for `signing_public_key`.
+- `20261205000100_pq_conversation_key_wrap.sql`: `conversation_participants.kem_ciphertext` and `wrap_version smallint not null default 1`, with a check that v1 has no ciphertext and v2 has one of the right size. The UPDATE column grant gains both. The `wrapped_by` trigger now also treats a new `kem_ciphertext` as a new wrap, and marks a row v1 again when an older app writes a new `wrapped_key` over a v2 row without a new ciphertext. `messages.wrapped_key` is the message key sealed with the symmetric conversation key, so messages need no KEM column.
+- `20261205000200_pq_message_signatures.sql`: `messages.pq_signature` (ML-DSA-87, 6172 characters). `get_messages_with_reactions` is recreated to return it (same `search_path` and grants). The push function selects message columns by name, so it is left out of pushes (FCM data is capped at 4 KB).
+- `20261205000300_pq_device_pairing.sql`: `device_pairing_requests.requesting_ephemeral_kem_public_key` / `kem_ciphertext` and `local_pairing_codes.requester_ephemeral_kem_pub` / `kem_ciphertext`, all 2092 characters. No client grants, like the rest of both tables.
+
+pgTAP: `supabase/tests/pq_columns.test.sql` (29 checks).
 
 ### Auth: sign-up and email confirmation
 

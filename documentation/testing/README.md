@@ -51,6 +51,14 @@ The old key derivation (plain SHA-512, no HMAC, no salt) was replaced with RFC 5
   - only ever write using the new derivation;
   - throw their documented error when a payload opens under neither derivation.
 
+### `securedMessage/__tests__/PostQuantum.test.ts`: hybrid post-quantum primitives (#32)
+- The size constants match `@noble/post-quantum`.
+- ML-KEM and ML-DSA keys derived from the identity secret are deterministic, use the documented HKDF info strings, differ per identity and per info string, and follow a replaced identity key.
+- `wrapConversationKeyV2` / `unwrapConversationKeyV2` round-trip. They fail for the wrong recipient, a tampered KEM ciphertext, wrapped key or nonce, a KEM half sealed to someone else, and on the v1 path.
+- `hybridSeal` / `hybridOpen` round-trip, fail with another KEM key, a tampered ciphertext or another info string, and don't open with `ecdhOpen`.
+
+Hybrid cases also live in `MessageSigning.test.ts` (both signatures, missing or bad PQ signature, pin time, PQ pins by hash), `PeerKeyPins.test.ts` (v2 rows written, read and refused, no downgrade once a KEM key is pinned, v1 rows still read), `LocalKeyTransfer.test.ts` (proof and check cover the KEM key, v1 QR refused, swapped KEM ciphertext fails) and `RemoteDevicePairing.test.ts` (KEM key in the commitment and check, a swapped KEM key caught, v1 request and missing KEM ciphertext refused). pgTAP: `supabase/tests/pq_columns.test.sql`.
+
 ### `securedMessage/__tests__/ScanningKeysImport.test.ts`: scanned-key verification (security #8a)
 Before a scanned identity key replaces the one already on the device, `verifyScannedIdentityKey` must check it:
 - A key of the wrong length is rejected without any lookup.

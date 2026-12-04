@@ -24,11 +24,14 @@ begin
   ) then
     -- v1 has no KEM ciphertext; v2 always has one of the right size. Regex
     -- bounds stop at 255 in PostgreSQL, so the length is checked separately.
+    -- `is not null` is needed: char_length(null) = 2092 is null, not false,
+    -- and a CHECK lets null through.
     alter table public.conversation_participants
       add constraint conversation_participants_wrap_version_check
       check (
         (wrap_version = 1 and kem_ciphertext is null)
         or (wrap_version = 2
+            and kem_ciphertext is not null
             and char_length(kem_ciphertext) = 2092
             and kem_ciphertext ~ '^[A-Za-z0-9+/]+=$')
       );

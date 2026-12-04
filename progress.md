@@ -1,5 +1,17 @@
 # Progress Log
 
+## 2026-12-04: Post-quantum hybrid (#32), following documentation/pqc-remediation.md (code + tests, nothing applied, deployed or shipped)
+- Branch `security/pqc-hybrid`, 4 commits plus docs. `@noble/post-quantum` 0.7.1 added (ML-KEM-1024, ML-DSA-87); `react-native-get-random-values` imported first in `app/_layout.tsx`; Jest transforms `@noble`. Removed unused `aes-js`, `crypto-js`, `expo-random`.
+- A: `PqKeys.ts` derives both PQ pairs from the identity secret (HKDF); cached per user in `secured.ts`.
+- B: `profiles.kem_public_key` / `pq_signing_public_key`, published by `publishOwnPublicKeys` from the tabs layout. Peer PQ keys pinned by SHA-256 (SecureStore 2 KB limit).
+- C: `wrapConversationKeyV2` / `unwrapConversationKeyV2`; `conversation_participants.kem_ciphertext` / `wrap_version`; `wrapConversationKeyFor` writes v2 when the recipient has a KEM key and refuses to fall back once one is pinned; resolver reads by version. Chat.tsx group/DM creation wraps everything before storing. Messages needed no change (their `wrapped_key` is symmetric).
+- D: hybrid local QR (KEM key with the code, KEM ciphertext via new `local-code-kem` on the code row) and remote pairing (KEM key in the commitment and 6-digit check). App refuses X25519-only pairing. `device-pairing` updated, not deployed or type-checked (no Deno).
+- E: `messages.pq_signature`; both signatures must verify for a sender with a pinned PQ key (messages after the pin). Push previews stay Ed25519-only.
+- Not done: conversation-key rotation (no key epochs exist), see in-progress.md.
+- Tests: Jest 246/246 (39 new). pgTAP 186/186 across 10 files on the local stack (new `pq_columns.test.sql`, 29; it caught a CHECK that let `(2, null)` through, now fixed). Local DB: applied the 11 pending migrations with `supabase migration up --local`.
+- Bench (Node): ML-KEM adds ~1.5-3 ms per wrap/seal; ML-DSA verify ~4 ms, sign ~10 ms. Hermes not measured.
+- Docs: utility/supabase/testing READMEs, performance.md, security-scan.md (#32), pqc-remediation.md (implementation notes).
+
 ## 2026-11-27: Dark mode on every screen and panel
 - The Create Group Chat panel stayed white in dark mode. Scanned every screen and component in `app/`, `components/` and `utility/` for light-only colours and added `dark:` classes (the convention the newer screens use; NativeWind follows the mode set by `GluestackUIProvider`).
 - Fixed: CreateGroupChat and ForwardMessage panels (card, preview, selected and unselected rows, hint text), LoadingModal, Chat (logged-out screen, header and user-list borders, search input, row borders, online-dot ring), chat room (key-error, loading and logged-out screens, image/file buttons, message input and its text), ChatRoomEditing (avatar box, placeholder), and the card borders in CryptoBench, EnterPairingCode, PairingCode and ManageKeys.
