@@ -1,5 +1,9 @@
 # Progress Log
 
+## 2026-12-04: #152 virtualized message list (branch `perf/152-virtualized-message-list`, not pushed)
+- `[room_id].tsx`: inverted `FlatList` instead of `ScrollView` + `map` (auto-scroll effect removed; inverted starts at the newest), per-message plaintext cache (id + nonce, cleared on key change), composer moved into a `Composer` component that owns the draft (edit loads text via `editing` state; `handleSend(text)` returns success).
+- Reassure vs main: 30 msgs 31.9 -> 15.4 ms; 200 msgs 161 -> 14.8 ms; typing 10 chars 275.5 ms/24 renders -> 33.8 ms/14. Jest 246/246. Not checked on a device (scroll position on new messages, keyboard, long-press menu inside the list).
+
 ## 2026-12-04: #151 emoji-mart-native out of the bundle (branch `perf/151-emoji-picker-out-of-bundle`, not pushed)
 - Removed the composer's emoji picker and 😀 button (keyboard emoji instead), the package, its type file, its perf-test mock, the `emojiPickerButton` locator and the `send-emojies` Maestro flow (Maestro can't type emoji on Android; emoji are plain text now, covered by `send-messages`). Bundle 10,040,288 -> 9,492,531 bytes. Jest 246/246. Needs a new APK for Maestro.
 

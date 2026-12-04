@@ -108,6 +108,20 @@ What stands out:
 - **Each keystroke in the room re-renders the whole screen twice** and decrypts every message again: `safeDecrypt` runs inside render, and the composer text is screen-level state.
 - Room render time grows roughly linearly with message count, because `messages.map` inside a `ScrollView` has no virtualization. Realtime inserts keep growing a long session past the 30-message page.
 
+### Changes since the baseline
+
+`main` measured as the baseline and the branch measured right after it, on the same machine (`npx reassure --baseline`, then `npx reassure`).
+
+**#152 (2026-12-04):** the room's messages are in an inverted `FlatList`, each message is decrypted once (a cache keyed by message id and nonce), and the composer owns its draft text in its own `Composer` component, so typing re-renders only the input bar.
+
+| Scenario | Before | After |
+|---|---|---|
+| Room: first render, 30 messages | 31.9 ms, 4 renders | 15.4 ms, 4 renders |
+| Room: first render, 200 messages | 161.0 ms, 4 renders | 14.8 ms, 4 renders |
+| Room: typing 10 characters, 30 messages | 275.5 ms, 24 renders | 33.8 ms, 14 renders |
+
+The 200-message number now stays flat because `FlatList` renders only the newest ~10 messages at first; older ones render as the user scrolls up.
+
 ## Runtime (Flashlight)
 
 Flashlight reads FPS, CPU per thread and RAM from the device over adb while a Maestro flow drives the app. It reports a 0–100 score per run.

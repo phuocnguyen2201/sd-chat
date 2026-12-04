@@ -1,12 +1,11 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
 import { Input, InputField } from '@/components/ui/input';
 import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
-import { VStack } from '@/components/ui/vstack';
 import { HStack } from '@/components/ui/hstack';
 import { supabase } from '@/utility/connection';
-import { ScrollView, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -90,15 +89,18 @@ export default function ChatScreen() {
   const userId = user?.id ?? null;
 
   const [messages, setMessages] = useState<Message[]>([]);
-  const [newMessage, setNewMessage] = useState('');
+  // Newest first, for the inverted list.
+  const listData = useMemo(() => [...messages].reverse(), [messages]);
 
   const [showReaction, setShowReaction] = useState(false);
 
   // Message whose action menu (react / edit / forward / delete) is open.
   const [activeMessage, setActiveMessage] = useState<string>('');
-  // Message being edited in the composer. Kept apart from activeMessage so that
-  // closing a menu or dialog can never turn the next send into an edit.
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  // Message being edited in the composer, with its text to load into it. Kept
+  // apart from activeMessage so that closing a menu or dialog can never turn the
+  // next send into an edit.
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const editingMessageId = editing?.id ?? null;
   const [activeReaction, setActiveReaction] = useState<string>('');
   const [loading, setLoading] = useState(false);
 
@@ -118,7 +120,12 @@ export default function ChatScreen() {
   // Bumped when the user trusts a changed key, so the messages are checked again.
   const [trustedKeysVersion, setTrustedKeysVersion] = useState(0);
 
-  const scrollRef = useRef<ScrollView | null>(null);
+  // Plaintext per message (id + nonce, which an edit changes), so a message is
+  // decrypted once instead of on every render. Dropped when the key changes.
+  const plaintextCache = useRef<{ key: Uint8Array | null; byMessage: Map<string, string> }>({
+    key: null,
+    byMessage: new Map(),
+  });
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -128,10 +135,7 @@ export default function ChatScreen() {
     setActiveMessage('');
   };
 
-  const cancelEditing = () => {
-    setEditingMessageId(null);
-    setNewMessage('');
-  };
+  const cancelEditing = () => setEditing(null);
 
   // Load conversation key when conversation_id changes
   useEffect(() => {
@@ -220,6 +224,22 @@ export default function ChatScreen() {
       console.error('Unable to decrypt message:', error);
       return 'Message cannot be decrypted on this device';
     }
+  }
+
+  function decryptCached(message: Message, key: Uint8Array | null): string {
+    if (!message.id) return safeDecrypt(message, key);
+    const cache = plaintextCache.current;
+    if (cache.key !== key) {
+      cache.key = key;
+      cache.byMessage.clear();
+    }
+    const id = `${message.id}:${message.nonce ?? ''}`;
+    let text = cache.byMessage.get(id);
+    if (text === undefined) {
+      text = safeDecrypt(message, key);
+      cache.byMessage.set(id, text);
+    }
+    return text;
   }
   const headerOptions = () => {
     if (displayName) {
@@ -396,19 +416,6 @@ export default function ChatScreen() {
       cancelled = true;
     };
   }, [messages, userId, trustedKeysVersion]);
-
-  // Auto-scroll to bottom
-  useEffect(() => {
-    if (!scrollRef.current) return;
-    setTimeout(() => {
-      try {
-        // @ts-ignore
-        scrollRef.current?.scrollToEnd({ animated: true });
-      } catch (e) {
-        // Ignore scroll errors
-      }
-    }, 50);
-  }, [messages.length]);
 
   useEffect(() => {
     if (!messageToDelete || !conversation_id) return;
@@ -634,7 +641,7 @@ export default function ChatScreen() {
       <Text
         className={`text-lg ${isCurrentUser ? 'text-white' : 'text-black'} font-semibold`}
       >
-        {m?.message_type === 'text' ? safeDecrypt(m, conversationKey) : null}
+        {m?.message_type === 'text' ? decryptCached(m, conversationKey) : null}
       </Text>
     );
   };
@@ -701,18 +708,18 @@ export default function ChatScreen() {
 
 
   // Handle send message
-  async function handleSend() {
-    if (!newMessage.trim() || !conversation_id || !conversationKey || !userId) {
+  async function handleSend(text: string): Promise<boolean> {
+    if (!text.trim() || !conversation_id || !conversationKey || !userId) {
       if (!conversationKey) {
         Alert.alert('Error', 'Conversation key not available. Please try again.');
       }
-      return;
+      return false;
     }
 
     setLoading(true);
 
     try {
-      const encryptedMSG = MessageEncryption.encryptMessage(newMessage, conversationKey);
+      const encryptedMSG = MessageEncryption.encryptMessage(text, conversationKey);
       // Check if editing or new message
       if(editingMessageId) {
         // Signed again over the same id, so the edit is still attributable.
@@ -740,8 +747,8 @@ export default function ChatScreen() {
           console.warn('Error editing message', error.message);
           Alert.alert('Error', 'Failed to edit message');
         } else {
-          setNewMessage('');
-          setEditingMessageId(null);
+          setEditing(null);
+          return true;
         }
       }
       else {
@@ -758,7 +765,7 @@ export default function ChatScreen() {
           console.warn('Error sending message', error.message);
           Alert.alert('Error', 'Failed to send message');
         } else {
-          setNewMessage('');
+          return true;
         }
     }
        
@@ -771,6 +778,7 @@ export default function ChatScreen() {
       setLoading(false);
       closeMessageActions();
     }
+    return false;
   }
 
   // Handle image picking and uploading
@@ -878,7 +886,7 @@ export default function ChatScreen() {
   //Get decrypted message text or empty string
   const getDecryptedMessageText = (message: Message): string => {
     if (message.message_type === 'text') {
-      return safeDecrypt(message, conversationKey);
+      return decryptCached(message, conversationKey);
     }
     return '';
   };
@@ -888,14 +896,14 @@ export default function ChatScreen() {
     const activeMsg = messages.find((msg) => msg.id === activeMessage);
 
     if (activeMsg?.message_type === 'text') {
-      return safeDecrypt(activeMsg, conversationKey);
+      return decryptCached(activeMsg, conversationKey);
     }
 
     // Encrypted attachment: `content` is the ciphertext descriptor, not a
     // name - decrypt it to show the filename instead of raw ciphertext.
     if (activeMsg?.nonce) {
       try {
-        const descriptor = JSON.parse(safeDecrypt(activeMsg, conversationKey));
+        const descriptor = JSON.parse(decryptCached(activeMsg, conversationKey));
         return descriptor?.name ? String(descriptor.name).toUpperCase() : '';
       } catch {
         return '';
@@ -912,25 +920,27 @@ export default function ChatScreen() {
       style={{ flex: 1 }}
     >
       <Box className={`relative flex-1 px-4 md:px-6 lg:px-8`} style={{ paddingTop: insets.top }}>
-        <ScrollView
-          ref={scrollRef}
-          className="flex-1 px-4 py-3"
-          contentContainerStyle={{ paddingBottom: 140 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <VStack space="xs">
-            {messages.length === 0 && (
-              <Box className="items-center mt-12">
-                <Text className="text-gray-400 text-center">
-                  No messages yet — start a conversation!
-                </Text>
-              </Box>
-            )}
-
-            {messages.map((m, index) => {
+        {messages.length === 0 ? (
+          <Box className="flex-1 items-center mt-12">
+            <Text className="text-gray-400 text-center">
+              No messages yet — start a conversation!
+            </Text>
+          </Box>
+        ) : (
+          <FlatList
+            data={listData}
+            inverted
+            keyExtractor={(m, index) => m.id ?? String(index)}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12 }}
+            keyboardShouldPersistTaps="handled"
+            // Inverted: the header sits at the bottom, under the composer.
+            ListHeaderComponent={<View style={{ height: 140 }} />}
+            renderItem={({ item: m, index }) => {
               const isCurrentUser = m.sender_id === userId;
               // Check if the previous message is from the same sender
-              const previousMessage = index > 0 ? messages[index - 1] : null;
+              // The list is newest first, so the earlier message is the next item.
+              const previousMessage = listData[index + 1] ?? null;
               const isSameSenderAsPrevious = previousMessage?.sender_id === m.sender_id;
               // Only show username if it's not the current user and sender is different from previous message
               const shouldShowUsername = !isCurrentUser && !isSameSenderAsPrevious;
@@ -944,7 +954,6 @@ export default function ChatScreen() {
 
               return (
                 <Pressable
-                  key={m.id}
                   onLongPress={() => {
                     setShowReaction(true);
                     setActiveMessage(m.id ?? '');
@@ -966,8 +975,7 @@ export default function ChatScreen() {
                           onReaction = {handleReaction}
                           isDarkMode = {isDarkMode === 'dark'}
                           onEdit={() => {
-                            setNewMessage(getDecryptedMessageText(m));
-                            setEditingMessageId(m?.id ?? null);
+                            if (m.id) setEditing({ id: m.id, text: getDecryptedMessageText(m) });
                             closeMessageActions();
                           }}
                           onForward={() => {
@@ -1051,12 +1059,9 @@ export default function ChatScreen() {
                 </Pressable>
 
               );
-            })}
-            
-          </VStack>
-
-
-        </ScrollView>
+            }}
+          />
+        )}
 
         {/* ZoomImage Modal - Rendered at top level */}
         <ZoomImage
@@ -1120,52 +1125,95 @@ export default function ChatScreen() {
           messagePreview = {getMessagePreview()}
         /> 
         {/* Input Bar - Fixed above keyboard */}
-        <Box className={`absolute left-0 right-0 bottom-5 p-3 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} border-t `}>
-          {editingMessageId && (
-            <HStack space="sm" className="items-center justify-between mb-2 px-2">
-              <Text className={`text-xs ${isDarkMode == "dark" ? 'text-gray-300' : 'text-gray-500'}`}>Editing message</Text>
-              <Pressable testID={automationLocatorsDataState.chatScreen.cancelEditMessageButton} onPress={cancelEditing}>
-                <Text className="text-xs text-blue-500">Cancel</Text>
-              </Pressable>
-            </HStack>
-          )}
-          <HStack space="sm" className="items-center">
-            {/* Image Upload Button */}
-            <Pressable testID={automationLocatorsDataState.chatScreen.picturePickerButton} onPress={pickImage} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800">
-              <Text className="text-lg">🖼️</Text>
-            </Pressable>
-
-            {/* File Upload Button */}
-            <Pressable testID={automationLocatorsDataState.chatScreen.filesPickerButton} onPress={pickFile} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800">
-              <Text className="text-lg">📎</Text>
-            </Pressable>
-
-            <Input className="flex-1 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-              <InputField
-                testID={automationLocatorsDataState.chatScreen.messageInput}
-                className="text-black dark:text-white px-4"
-                value={newMessage}
-                onChangeText={setNewMessage}
-                placeholder="Aa"
-                placeholderTextColor="#9CA3AF"
-              />
-            </Input>
-
-            <Pressable
-              testID={automationLocatorsDataState.chatScreen.sendButton}
-              onPress={handleSend}
-              disabled={!newMessage.trim() || loading || !conversationKey}
-              className={`p-2 rounded-full ${
-                newMessage.trim() && !loading && conversationKey
-                  ? 'bg-blue-500'
-                  : 'bg-gray-300'
-              }`}
-            >
-              <Text className={`text-lg ${isDarkMode == "dark" ? 'text-black': 'text-white'}  font-bold`}>{loading ? '...' : '➤'}</Text>
-            </Pressable>
-          </HStack>
-        </Box>
+        <Composer
+          editing={editing}
+          onCancelEdit={cancelEditing}
+          onSend={handleSend}
+          onPickImage={pickImage}
+          onPickFile={pickFile}
+          loading={loading}
+          hasKey={!!conversationKey}
+          isDarkMode={isDarkMode === 'dark'}
+        />
       </Box>
     </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * The input bar. It owns the draft text, so typing re-renders only this bar,
+ * not the message list (#152).
+ */
+function Composer({
+  editing,
+  onCancelEdit,
+  onSend,
+  onPickImage,
+  onPickFile,
+  loading,
+  hasKey,
+  isDarkMode,
+}: {
+  editing: { id: string; text: string } | null;
+  onCancelEdit: () => void;
+  onSend: (text: string) => Promise<boolean>;
+  onPickImage: () => void;
+  onPickFile: () => void;
+  loading: boolean;
+  hasKey: boolean;
+  isDarkMode: boolean;
+}) {
+  const [text, setText] = useState('');
+  // Starting an edit loads that message's text; ending one clears the draft.
+  useEffect(() => {
+    setText(editing?.text ?? '');
+  }, [editing]);
+
+  const canSend = !!text.trim() && !loading && hasKey;
+
+  return (
+    <Box className={`absolute left-0 right-0 bottom-5 p-3 ${isDarkMode ? 'bg-black border-white' : 'bg-white border-gray-200'} border-t `}>
+      {editing && (
+        <HStack space="sm" className="items-center justify-between mb-2 px-2">
+          <Text className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-500'}`}>Editing message</Text>
+          <Pressable testID={automationLocatorsDataState.chatScreen.cancelEditMessageButton} onPress={onCancelEdit}>
+            <Text className="text-xs text-blue-500">Cancel</Text>
+          </Pressable>
+        </HStack>
+      )}
+      <HStack space="sm" className="items-center">
+        {/* Image Upload Button */}
+        <Pressable testID={automationLocatorsDataState.chatScreen.picturePickerButton} onPress={onPickImage} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800">
+          <Text className="text-lg">🖼️</Text>
+        </Pressable>
+
+        {/* File Upload Button */}
+        <Pressable testID={automationLocatorsDataState.chatScreen.filesPickerButton} onPress={onPickFile} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800">
+          <Text className="text-lg">📎</Text>
+        </Pressable>
+
+        <Input className="flex-1 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <InputField
+            testID={automationLocatorsDataState.chatScreen.messageInput}
+            className="text-black dark:text-white px-4"
+            value={text}
+            onChangeText={setText}
+            placeholder="Aa"
+            placeholderTextColor="#9CA3AF"
+          />
+        </Input>
+
+        <Pressable
+          testID={automationLocatorsDataState.chatScreen.sendButton}
+          onPress={async () => {
+            if (await onSend(text)) setText('');
+          }}
+          disabled={!canSend}
+          className={`p-2 rounded-full ${canSend ? 'bg-blue-500' : 'bg-gray-300'}`}
+        >
+          <Text className={`text-lg ${isDarkMode ? 'text-black' : 'text-white'}  font-bold`}>{loading ? '...' : '➤'}</Text>
+        </Pressable>
+      </HStack>
+    </Box>
   );
 }

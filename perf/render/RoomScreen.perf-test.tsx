@@ -2,9 +2,9 @@
  * Render cost of the chat room screen (`app/tabs/msg/[room_id].tsx`).
  * Run with `npm run perf:render` (Reassure). Not part of `npx jest`.
  *
- * The room decrypts every message during render, and the composer's text lives
- * in screen state, so these scenarios track two things: the first paint of a
- * full page of messages, and what each keystroke in the composer costs.
+ * These scenarios track the first paint of a page of messages (an inverted
+ * FlatList, each message decrypted once) and what each keystroke in the
+ * composer costs (its draft text lives in the composer, not the screen).
  *
  * Supabase, the session and the router are mocked. Messages are real
  * ciphertext, so the decryption work being measured is the real work.
