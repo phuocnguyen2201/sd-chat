@@ -172,6 +172,7 @@ Sizes are the exported `.hbc` file in bytes, `main` and the branch exported back
 | Date | Change | Before | After | Saved |
 |---|---|---|---|---|
 | 2026-12-04 | lucide icons imported per icon (`lucide-react-native/dist/esm/icons/<name>`), #150 | 11,985,334 | 10,040,288 | 1,945,046 (16%) |
+| 2026-12-04 | emoji-mart-native removed with the composer's 😀 button (the phone keyboard has emoji), #151 | 10,040,288 | 9,492,531 | 547,757 (5.5%) |
 
 New icons must be imported the same way: `import Trash2Icon from 'lucide-react-native/dist/esm/icons/trash-2'`. The file name is the kebab-case icon name on lucide.dev, and `types/lucide-icons.d.ts` types it. One import from the package root brings all icons back.
 

@@ -228,7 +228,6 @@ sd-chat/
 │   ├── login-ios.yaml
 │   ├── login.yaml
 │   ├── search-bar.yaml
-│   ├── send-emojies.yaml
 │   ├── send-files.yaml
 │   ├── send-images.yaml
 │   ├── send-messages.yaml

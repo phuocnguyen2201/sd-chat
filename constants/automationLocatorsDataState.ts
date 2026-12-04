@@ -57,7 +57,6 @@ export const automationLocatorsDataState = {
     chatScreen:{
         messageInput: 'message-input',
         sendButton: 'send-button',
-        emojiPickerButton: 'emoji-picker-button',
         picturePickerButton: 'picture-picker-button',
         filesPickerButton: 'files-picker-button',
         panelMessages: 'panel-messages',

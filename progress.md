@@ -1,5 +1,8 @@
 # Progress Log
 
+## 2026-12-04: #151 emoji-mart-native out of the bundle (branch `perf/151-emoji-picker-out-of-bundle`, not pushed)
+- Removed the composer's emoji picker and 😀 button (keyboard emoji instead), the package, its type file, its perf-test mock, the `emojiPickerButton` locator and the `send-emojies` Maestro flow (Maestro can't type emoji on Android; emoji are plain text now, covered by `send-messages`). Bundle 10,040,288 -> 9,492,531 bytes. Jest 246/246. Needs a new APK for Maestro.
+
 ## 2026-12-04: #150 lucide per-icon imports (branch `perf/150-lucide-icon-imports`, not pushed)
 - 5 files import icons from `lucide-react-native/dist/esm/icons/<name>`; `types/lucide-icons.d.ts` types those paths. Android Hermes bundle 11,985,334 -> 10,040,288 bytes (-16%), recorded in performance.md. Jest 246/246. Not checked on a device.
 
