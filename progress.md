@@ -1,5 +1,8 @@
 # Progress Log
 
+## 2026-12-04 (later): perf test fix
+- `perf/render/RoomScreen.perf-test.tsx` crashed on `realtimeAPI.subscribeToConversationRow` (the `@/utility/messages` mock lacked `realtimeAPI`). Added it, and mocked `resolveSenderKeys` so the signature check stops warning about missing identity keys. The 30-message scenario passes; the other two were not re-run.
+
 ## 2026-12-04: Post-quantum hybrid (#32), following documentation/pqc-remediation.md (code + tests, nothing applied, deployed or shipped)
 - Branch `security/pqc-hybrid`, 4 commits plus docs. `@noble/post-quantum` 0.7.1 added (ML-KEM-1024, ML-DSA-87); `react-native-get-random-values` imported first in `app/_layout.tsx`; Jest transforms `@noble`. Removed unused `aes-js`, `crypto-js`, `expo-random`.
 - A: `PqKeys.ts` derives both PQ pairs from the identity secret (HKDF); cached per user in `secured.ts`.
