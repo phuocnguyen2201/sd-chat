@@ -13,8 +13,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { storageAPIs, utilityFunction, filesAPI } from '@/utility/handleStorage';
 import ZoomImage from '@/components/ZoomImage';
 import EncryptedAttachment from '@/components/EncryptedAttachment';
-import { ForwardIcon,
-  MoveRightIcon } from 'lucide-react-native';
+import ForwardIcon from 'lucide-react-native/dist/esm/icons/forward';
+import MoveRightIcon from 'lucide-react-native/dist/esm/icons/move-right';
 import { Icon } from '@/components/ui/icon';
 import { useSession } from '@/utility/session/SessionProvider';
 import { MessageEncryption } from '@/utility/securedMessage/secured';

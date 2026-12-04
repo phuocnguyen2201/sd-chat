@@ -1,5 +1,8 @@
 # Progress Log
 
+## 2026-12-04: #150 lucide per-icon imports (branch `perf/150-lucide-icon-imports`, not pushed)
+- 5 files import icons from `lucide-react-native/dist/esm/icons/<name>`; `types/lucide-icons.d.ts` types those paths. Android Hermes bundle 11,985,334 -> 10,040,288 bytes (-16%), recorded in performance.md. Jest 246/246. Not checked on a device.
+
 ## 2026-12-04 (later): perf test fix
 - `perf/render/RoomScreen.perf-test.tsx` crashed on `realtimeAPI.subscribeToConversationRow` (the `@/utility/messages` mock lacked `realtimeAPI`). Added it, and mocked `resolveSenderKeys` so the signature check stops warning about missing identity keys. The 30-message scenario passes; the other two were not re-run.
 

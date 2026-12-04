@@ -1,7 +1,9 @@
 import { View, Pressable, StyleSheet, Text as RNText } from "react-native";
 import { Text } from "@/components/ui/text";
 import { Icon } from "@/components/ui/icon";
-import { ForwardIcon, Trash2Icon, EditIcon } from "lucide-react-native";
+import ForwardIcon from "lucide-react-native/dist/esm/icons/forward";
+import Trash2Icon from "lucide-react-native/dist/esm/icons/trash-2";
+import EditIcon from "lucide-react-native/dist/esm/icons/square-pen";
 import { HStack } from "./ui/hstack";
 import { automationLocatorsDataState } from "@/constants/automationLocatorsDataState";
 type MessageActionProps = {
