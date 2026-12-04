@@ -1,5 +1,9 @@
 # Progress Log
 
+## 2026-12-04: #153 chat list search (branch `perf/153-chat-search-renders`, not pushed)
+- `Chat.tsx`: `SearchBar` component owns the input text and passes it up after 150 ms (Cancel clears at once); filtered users/rooms are `useMemo`s instead of effect + state (also dropped the now-redundant `setFilteredChatRooms` in delete). Row memo skipped: the debounce already keeps rows from rendering per key.
+- ChatListScreen perf test waits for the filter to apply, so the deferred render is measured. Reassure vs main (same scenario): typing 1332.5 ms/16 renders -> 207.9 ms/9.3. Jest 246/246. Not checked on a device; the Flashlight `search-typing` flow will see results 150 ms later.
+
 ## 2026-12-04: #152 virtualized message list (branch `perf/152-virtualized-message-list`, not pushed)
 - `[room_id].tsx`: inverted `FlatList` instead of `ScrollView` + `map` (auto-scroll effect removed; inverted starts at the newest), per-message plaintext cache (id + nonce, cleared on key change), composer moved into a `Composer` component that owns the draft (edit loads text via `editing` state; `handleSend(text)` returns success).
 - Reassure vs main: 30 msgs 31.9 -> 15.4 ms; 200 msgs 161 -> 14.8 ms; typing 10 chars 275.5 ms/24 renders -> 33.8 ms/14. Jest 246/246. Not checked on a device (scroll position on new messages, keyboard, long-press menu inside the list).

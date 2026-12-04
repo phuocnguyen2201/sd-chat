@@ -122,6 +122,13 @@ What stands out:
 
 The 200-message number now stays flat because `FlatList` renders only the newest ~10 messages at first; older ones render as the user scrolls up.
 
+**#153 (2026-12-04):** the chat list's search box is its own `SearchBar` component that owns the typed text and passes it on after 150 ms without typing; the filtered users and conversations are a `useMemo` instead of an effect that copied them into state. The typing scenario now waits until the filter has applied (`Peer 3` gone), so the deferred render is counted; the baseline was measured with that same scenario.
+
+| Scenario | Before | After |
+|---|---|---|
+| Chat list: first render, 50 conversations | 117.5 ms, 4 renders | 121.6 ms, 2.2 renders |
+| Chat list: typing a 6-character search, 50 conversations | 1332.5 ms, 16 renders | 207.9 ms, 9.3 renders |
+
 ## Runtime (Flashlight)
 
 Flashlight reads FPS, CPU per thread and RAM from the device over adb while a Maestro flow drives the app. It reports a 0–100 score per run.

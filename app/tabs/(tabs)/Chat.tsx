@@ -3,7 +3,7 @@ import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Text } from '@/components/ui/text';
 import { conversationAPI, profileAPI, realtimeAPI } from '@/utility/messages';
 import { VStack } from '@/components/ui/vstack';
@@ -56,8 +56,6 @@ export default function Chat() {
   const [listUser, setListUser] = useState<UserProfile[]>([]);
   const [listChatRooms, setListChatRooms] = useState<Conversation[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filteredChatRooms, setFilteredChatRooms] = useState<Conversation[]>([]);
-  const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
   const insets = useSafeAreaInsets();
 
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
@@ -417,49 +415,34 @@ export default function Chat() {
     };
   }, [userId]);
 
-  // Update filtered lists when search query, users, chat rooms or userId change
-  useEffect(() => {
-    // Users: exclude current user and optionally filter by displayname
-    if (listUser && Array.isArray(listUser)) {
-      if (searchQuery === '' || searchQuery.trim() === '') {
-        setFilteredUsers(listUser.filter((u: any) => u.id !== userId));
-      } else {
-        const q = searchQuery.toLowerCase();
-        setFilteredUsers(
-          listUser.filter(
-            (u: any) => u.id !== userId && (u.displayname || '').toLowerCase().includes(q)
-          )
-        );
-      }
-    } else {
-      setFilteredUsers([]);
-    }
+  // Derived in render, not copied into state by an effect, so a search is one
+  // render instead of two (#153).
+  const filteredUsers = useMemo<UserProfile[]>(() => {
+    if (!Array.isArray(listUser)) return [];
+    const q = searchQuery.trim() === '' ? '' : searchQuery.toLowerCase();
+    return listUser.filter(
+      (u: any) => u.id !== userId && (q === '' || (u.displayname || '').toLowerCase().includes(q))
+    );
+  }, [searchQuery, listUser, userId]);
 
-    // Chat rooms: filter by participant name or last message
-    if (listChatRooms && Array.isArray(listChatRooms)) {
-      if (searchQuery === '' || searchQuery.trim() === '') {
-        setFilteredChatRooms(listChatRooms);
-      } else {
-        const q = searchQuery.toLowerCase();
-        setFilteredChatRooms(
-          listChatRooms.filter((room: any) => {
-            const p0 = room.conversation_participants?.[0]?.profiles?.displayname || '';
-            const p1 = room.conversation_participants?.[1]?.profiles?.displayname || '';
-            const participantName =
-              room.conversation_participants?.[1]?.profiles?.id == userId ? p0 : p1;
-            const lastMsg =
-              room.messages?.length > 0 ? room.messages[room.messages.length - 1].content : '';
-            return (
-              participantName.toLowerCase().includes(q) ||
-              (lastMsg || '').toLowerCase().includes(q)
-            );
-          })
-        );
-      }
-    } else {
-      setFilteredChatRooms([]);
-    }
-  }, [searchQuery, listUser, listChatRooms, userId]);
+  // Chat rooms: filter by participant name or last message
+  const filteredChatRooms = useMemo<Conversation[]>(() => {
+    if (!Array.isArray(listChatRooms)) return [];
+    if (searchQuery.trim() === '') return listChatRooms;
+    const q = searchQuery.toLowerCase();
+    return listChatRooms.filter((room: any) => {
+      const p0 = room.conversation_participants?.[0]?.profiles?.displayname || '';
+      const p1 = room.conversation_participants?.[1]?.profiles?.displayname || '';
+      const participantName =
+        room.conversation_participants?.[1]?.profiles?.id == userId ? p0 : p1;
+      const lastMsg =
+        room.messages?.length > 0 ? room.messages[room.messages.length - 1].content : '';
+      return (
+        participantName.toLowerCase().includes(q) ||
+        (lastMsg || '').toLowerCase().includes(q)
+      );
+    });
+  }, [searchQuery, listChatRooms, userId]);
 
   const handleUserPress = async (users: any) => {
     if (!userId || !profile) {
@@ -690,7 +673,6 @@ export default function Chat() {
       if (error) throw error;
 
       setListChatRooms((rooms) => rooms.filter((room) => room.id !== conversationId));
-      setFilteredChatRooms((rooms) => rooms.filter((room) => room.id !== conversationId));
 
       ConversationKeyManager.clear(userId, conversationId);
       await SnapShot.deleteSnapshotByConversationId(conversationId);
@@ -752,24 +734,7 @@ export default function Chat() {
         )}
 
         {/* Search Bar */}
-        <Input className="rounded-full bg-gray-100 dark:bg-gray-800 border-0">
-          <InputField
-            testID={automationLocatorsDataState.homeScreen.searchInput}
-            placeholder="Search Messenger"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            className="text-gray-700 dark:text-gray-100 px-4"
-            placeholderTextColor="#9CA3AF"
-          />
-          { searchQuery != ''?           
-              <Button testID={automationLocatorsDataState.homeScreen.cancelSearchButton} variant="solid" size="sm" action="primary" 
-                onPress={() => {
-                  setSearchQuery('');
-                }}>
-                <ButtonText>Cancel</ButtonText>
-              </Button> : <></>}
-
-        </Input>
+        <SearchBar onSearch={setSearchQuery} />
       </Box>
 
       {/* Users Horizontal Scroll */}
@@ -964,5 +929,46 @@ export default function Chat() {
       </AlertDialog>
     </Box>
     </Pressable>
+  );
+}
+
+/**
+ * The search input. It owns the typed text and passes it up only after a short
+ * pause, so typing re-renders this bar, not the whole list on every key (#153).
+ */
+function SearchBar({ onSearch }: { onSearch: (query: string) => void }) {
+  const [text, setText] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => onSearch(text), 150);
+    return () => clearTimeout(timer);
+  }, [text, onSearch]);
+
+  return (
+    <Input className="rounded-full bg-gray-100 dark:bg-gray-800 border-0">
+      <InputField
+        testID={automationLocatorsDataState.homeScreen.searchInput}
+        placeholder="Search Messenger"
+        value={text}
+        onChangeText={setText}
+        className="text-gray-700 dark:text-gray-100 px-4"
+        placeholderTextColor="#9CA3AF"
+      />
+      {text !== '' ? (
+        <Button
+          testID={automationLocatorsDataState.homeScreen.cancelSearchButton}
+          variant="solid"
+          size="sm"
+          action="primary"
+          onPress={() => {
+            // Cleared at once, not after the pause.
+            setText('');
+            onSearch('');
+          }}
+        >
+          <ButtonText>Cancel</ButtonText>
+        </Button>
+      ) : null}
+    </Input>
   );
 }
