@@ -26,7 +26,6 @@ import {
 } from '@/utility/securedMessage/MessageSigning';
 import { resolveSenderKeys, type SenderKey } from '@/utility/securedMessage/SenderSigningKeys';
 import { PeerKeyPins } from '@/utility/securedMessage/PeerKeyPins';
-import { Picker } from 'emoji-mart-native';
 import { automationLocatorsDataState } from '@/constants/automationLocatorsDataState';
 import { conversationAPI, messageAPI, reactionAPI, realtimeAPI } from '@/utility/messages';
 import {
@@ -93,7 +92,6 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
 
-  const [showPicker, setShowPicker] = useState(false);
   const [showReaction, setShowReaction] = useState(false);
 
   // Message whose action menu (react / edit / forward / delete) is open.
@@ -771,7 +769,6 @@ export default function ChatScreen() {
       Alert.alert('Error', 'Failed to send message');
     } finally {
       setLoading(false);
-      setShowPicker(false);
       closeMessageActions();
     }
   }
@@ -1124,15 +1121,6 @@ export default function ChatScreen() {
         /> 
         {/* Input Bar - Fixed above keyboard */}
         <Box className={`absolute left-0 right-0 bottom-5 p-3 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} border-t `}>
-          {showPicker && (
-            <Picker
-              native
-              onSelect={(emo) => {
-                setNewMessage((prev) => prev + emo.native);
-              }}
-              showPreview={false}
-            />
-          )}
           {editingMessageId && (
             <HStack space="sm" className="items-center justify-between mb-2 px-2">
               <Text className={`text-xs ${isDarkMode == "dark" ? 'text-gray-300' : 'text-gray-500'}`}>Editing message</Text>
@@ -1162,10 +1150,6 @@ export default function ChatScreen() {
                 placeholderTextColor="#9CA3AF"
               />
             </Input>
-
-            <Pressable testID={automationLocatorsDataState.chatScreen.emojiPickerButton} onPress={() => setShowPicker(!showPicker)}>
-              <Text style={{ fontSize: 20 }}>😀</Text>
-            </Pressable>
 
             <Pressable
               testID={automationLocatorsDataState.chatScreen.sendButton}

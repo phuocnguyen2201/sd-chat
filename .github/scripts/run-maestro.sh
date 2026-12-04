@@ -45,7 +45,6 @@ trap 'kill "$LOGCAT_PID" 2>/dev/null' EXIT
 #                                  register extra throwaway accounts
 FLOWS=(
   maestro/send-messages.yaml
-  maestro/send-emojies.yaml
   maestro/send-reaction.yaml
   maestro/edit-message.yaml
   maestro/forward-message.yaml

@@ -26,7 +26,6 @@ appId: com.phuocng23000.sdchat
 
 - assertVisible: { id: "picture-picker-button" }
 - assertVisible: { id: "files-picker-button" }
-- assertVisible: { id: "emoji-picker-button" }
 - assertVisible: { id: "send-button" }
 - assertVisible: { id: "edit-chat-room-button" }
 - tapOn: { id: "edit-chat-room-button" }

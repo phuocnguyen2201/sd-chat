@@ -79,7 +79,6 @@ jest.mock('@/utility/securedMessage/SenderSigningKeys', () => ({
 }));
 jest.mock('expo-image-picker', () => ({}));
 jest.mock('expo-document-picker', () => ({}));
-jest.mock('emoji-mart-native', () => ({ Picker: () => null }));
 jest.mock('@/components/EncryptedAttachment', () => () => null);
 jest.mock('@/components/ZoomImage', () => () => null);
 jest.mock('@/components/ForwardMessage', () => () => null);
