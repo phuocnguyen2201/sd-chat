@@ -73,6 +73,9 @@ export type PairInitPayload = {
 // A bystander who scans it gets ciphertext they cannot open.
 export type PairDataPayload = {
   req: 'pair_data';
+  // 2 = hybrid (X25519 + ML-KEM-1024). The 2 KB KEM ciphertext doesn't fit
+  // the QR; it travels in the pairing code row (LocalPairingCode).
+  v?: 2;
   senderEphemeralPublicKey: string; // base64
   ciphertext: string; // base64
   nonce: string; // base64

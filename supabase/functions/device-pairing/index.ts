@@ -17,6 +17,14 @@ import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 //   fetch-key new device, single use
 // The server can't fake the check value: it would have to commit to a nonce
 // before seeing Na.
+//
+// Hybrid (PQC step D): K is an X25519 key plus an ML-KEM-1024 key, and the
+// commitment covers both (H(K || H(KEM key) || Nn)). The sealed payload comes
+// with a KEM ciphertext. Local pairing carries the new device's KEM key with
+// the code, and the old device leaves its KEM ciphertext on the code row
+// (local-code-kem): at 2 KB it doesn't fit the QR. The KEM fields are optional
+// here so older apps keep working during the rollout; the new app refuses a
+// pairing without them, since only the devices can tell a downgrade.
 // ============================================================================
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -35,6 +43,7 @@ const CORS_HEADERS = {
 };
 
 const REMOTE_COMMIT_CONTEXT = "sd-chat-remote-pairing-commit-v1";
+const REMOTE_COMMIT_CONTEXT_V2 = "sd-chat-remote-pairing-commit-v2";
 const REQUEST_TTL_MS = 2 * 60 * 1000;
 const MAX_FIELD_LENGTH = 8000; // generous cap for base64 blobs, guards against abuse
 
@@ -76,6 +85,11 @@ function generateDigitCode(): string {
 // public key, and the HMAC-SHA256 that binds it to the pairing code.
 const BASE64_32_BYTES = /^[A-Za-z0-9+/]{43}=$/;
 
+// An ML-KEM-1024 public key or ciphertext: 1568 bytes, 2092 base64 characters.
+function isBase64KemBlob(value: unknown): value is string {
+  return typeof value === "string" && value.length === 2092 && /^[A-Za-z0-9+/]+=$/.test(value);
+}
+
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest))
@@ -96,15 +110,29 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** H(context || K || Nn), the same as remotePairingCommitment on the client. */
-async function remoteCommitment(ephemeralPublicKey: string, requesterNonce: string): Promise<string> {
-  const context = new TextEncoder().encode(REMOTE_COMMIT_CONTEXT);
-  const key = base64ToBytes(ephemeralPublicKey);
-  const nonce = base64ToBytes(requesterNonce);
-  const input = new Uint8Array(context.length + key.length + nonce.length);
-  input.set(context, 0);
-  input.set(key, context.length);
-  input.set(nonce, context.length + key.length);
+/**
+ * H(context || K || Nn) for v1, H(context || K || H(KEM key) || Nn) for v2:
+ * the same as remotePairingCommitment on the client.
+ */
+async function remoteCommitment(
+  ephemeralPublicKey: string,
+  kemPublicKey: string | null,
+  requesterNonce: string
+): Promise<string> {
+  const parts = kemPublicKey
+    ? [
+        new TextEncoder().encode(REMOTE_COMMIT_CONTEXT_V2),
+        base64ToBytes(ephemeralPublicKey),
+        new Uint8Array(await crypto.subtle.digest("SHA-256", base64ToBytes(kemPublicKey))),
+        base64ToBytes(requesterNonce),
+      ]
+    : [new TextEncoder().encode(REMOTE_COMMIT_CONTEXT), base64ToBytes(ephemeralPublicKey), base64ToBytes(requesterNonce)];
+  const input = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    input.set(part, offset);
+    offset += part.length;
+  }
   return bytesToBase64(new Uint8Array(await crypto.subtle.digest("SHA-256", input)));
 }
 
@@ -163,9 +191,12 @@ async function cleanupExpiredLocalCodes(userId: string): Promise<void> {
 // ----------------------------------------------------------------------------
 
 async function actionCreate(userId: string, body: any) {
-  const { deviceId, ephemeralPublicKey, commitment } = body;
+  const { deviceId, ephemeralPublicKey, kemPublicKey, commitment } = body;
   if (!isNonEmptyString(deviceId) || !isBase64Of32Bytes(ephemeralPublicKey)) {
     return json({ error: "deviceId and ephemeralPublicKey are required" }, 400);
+  }
+  if (kemPublicKey != null && !isBase64KemBlob(kemPublicKey)) {
+    return json({ error: "kemPublicKey must be an ML-KEM-1024 public key" }, 400);
   }
   // Security #23: requests without a commitment come from app versions that
   // can't show the check value, so they're refused.
@@ -206,6 +237,7 @@ async function actionCreate(userId: string, body: any) {
       user_id: userId,
       requesting_device_id: deviceId,
       requesting_ephemeral_public_key: ephemeralPublicKey,
+      requesting_ephemeral_kem_public_key: kemPublicKey ?? null,
       requester_commitment: commitment,
       expires_at: expiresAt,
     })
@@ -230,7 +262,7 @@ async function actionStatus(userId: string, body: any) {
   const { data: reqRow, error } = await db
     .from("device_pairing_requests")
     .select(
-      "id, status, requesting_device_id, requesting_ephemeral_public_key, requester_commitment, approver_nonce, requester_nonce, challenged_by_device_id, expires_at, created_at"
+      "id, status, requesting_device_id, requesting_ephemeral_public_key, requesting_ephemeral_kem_public_key, requester_commitment, approver_nonce, requester_nonce, challenged_by_device_id, expires_at, created_at"
     )
     .eq("user_id", userId)
     .in("status", ["pending", "challenged", "revealed", "approved"])
@@ -260,6 +292,7 @@ async function actionStatus(userId: string, body: any) {
     requestingDeviceId: reqRow.requesting_device_id,
     requestingDeviceName: deviceRow?.device_name ?? "Unknown device",
     requestingEphemeralPublicKey: reqRow.requesting_ephemeral_public_key,
+    requestingEphemeralKemPublicKey: reqRow.requesting_ephemeral_kem_public_key,
     requesterCommitment: reqRow.requester_commitment,
     approverNonce: reqRow.approver_nonce,
     requesterNonce: reqRow.requester_nonce,
@@ -320,7 +353,7 @@ async function actionReveal(userId: string, body: any) {
 
   const { data: row, error } = await db
     .from("device_pairing_requests")
-    .select("requesting_ephemeral_public_key, requester_commitment")
+    .select("requesting_ephemeral_public_key, requesting_ephemeral_kem_public_key, requester_commitment")
     .eq("id", requestId)
     .eq("user_id", userId)
     .eq("requesting_device_id", deviceId)
@@ -336,7 +369,12 @@ async function actionReveal(userId: string, body: any) {
     return json({ error: "No pairing request waiting for this device" }, 409);
   }
   // The old device checks this too; checking here turns a bad nonce into a clear error.
-  if ((await remoteCommitment(row.requesting_ephemeral_public_key, requesterNonce)) !== row.requester_commitment) {
+  const expected = await remoteCommitment(
+    row.requesting_ephemeral_public_key,
+    row.requesting_ephemeral_kem_public_key,
+    requesterNonce
+  );
+  if (expected !== row.requester_commitment) {
     return json({ error: "Nonce does not match the commitment" }, 400);
   }
 
@@ -359,7 +397,7 @@ async function actionReveal(userId: string, body: any) {
 }
 
 async function actionApprove(userId: string, body: any) {
-  const { deviceId, requestId, senderEphemeralPublicKey, ciphertext, nonce } = body;
+  const { deviceId, requestId, senderEphemeralPublicKey, ciphertext, nonce, kemCiphertext } = body;
   if (
     !isNonEmptyString(deviceId) ||
     !isNonEmptyString(requestId) ||
@@ -368,6 +406,9 @@ async function actionApprove(userId: string, body: any) {
     !isNonEmptyString(nonce)
   ) {
     return json({ error: "deviceId, requestId, senderEphemeralPublicKey, ciphertext and nonce are required" }, 400);
+  }
+  if (kemCiphertext != null && !isBase64KemBlob(kemCiphertext)) {
+    return json({ error: "kemCiphertext must be an ML-KEM-1024 ciphertext" }, 400);
   }
   if (!(await assertOwnDevice(userId, deviceId))) {
     return json({ error: "Unknown device" }, 403);
@@ -383,6 +424,7 @@ async function actionApprove(userId: string, body: any) {
       sender_ephemeral_public_key: senderEphemeralPublicKey,
       ciphertext,
       nonce,
+      kem_ciphertext: kemCiphertext ?? null,
       expires_at: expiresAt,
     })
     .eq("id", requestId)
@@ -417,7 +459,7 @@ async function actionDeny(userId: string, body: any) {
   // account for a new request.
   await db
     .from("device_pairing_requests")
-    .update({ status: "denied", ciphertext: null, nonce: null, sender_ephemeral_public_key: null })
+    .update({ status: "denied", ciphertext: null, nonce: null, sender_ephemeral_public_key: null, kem_ciphertext: null })
     .eq("id", requestId)
     .eq("user_id", userId)
     .neq("requesting_device_id", deviceId)
@@ -441,7 +483,7 @@ async function actionFetchKey(userId: string, body: any) {
     .eq("user_id", userId)
     .eq("requesting_device_id", deviceId)
     .eq("status", "approved")
-    .select("sender_ephemeral_public_key, ciphertext, nonce")
+    .select("sender_ephemeral_public_key, ciphertext, nonce, kem_ciphertext")
     .maybeSingle();
 
   if (error) {
@@ -456,6 +498,7 @@ async function actionFetchKey(userId: string, body: any) {
     senderEphemeralPublicKey: data.sender_ephemeral_public_key,
     ciphertext: data.ciphertext,
     nonce: data.nonce,
+    kemCiphertext: data.kem_ciphertext,
   });
 }
 
@@ -524,7 +567,7 @@ async function actionLocalCodeCreate(userId: string, body: any) {
 async function actionLocalCodeStatus(userId: string) {
   const { data: row, error } = await db
     .from("local_pairing_codes")
-    .select("id, status, expires_at, locked_until, attempts, verified_by_device_id, requester_ephemeral_pub, requester_key_proof")
+    .select("id, status, expires_at, locked_until, attempts, verified_by_device_id, requester_ephemeral_pub, requester_ephemeral_kem_pub, requester_key_proof, kem_ciphertext")
     .eq("user_id", userId)
     .in("status", ["pending", "verified"])
     .order("created_at", { ascending: false })
@@ -561,12 +604,15 @@ async function actionLocalCodeStatus(userId: string) {
     // Public values: the old device checks the proof against the code it
     // showed, then seals the key QR to this key.
     requesterEphemeralPublicKey: row.status === "verified" ? row.requester_ephemeral_pub : null,
+    requesterEphemeralKemPublicKey: row.status === "verified" ? row.requester_ephemeral_kem_pub : null,
     requesterKeyProof: row.status === "verified" ? row.requester_key_proof : null,
+    // Set by the old device once it sealed the QR (local-code-kem).
+    kemCiphertext: row.status === "verified" ? row.kem_ciphertext : null,
   });
 }
 
 async function actionLocalCodeVerify(userId: string, body: any) {
-  const { deviceId, code, ephemeralPublicKey, keyProof } = body;
+  const { deviceId, code, ephemeralPublicKey, kemPublicKey, keyProof } = body;
   const trimmedCode = typeof code === "string" ? code.trim() : "";
   if (!isNonEmptyString(deviceId) || !/^\d{4}$/.test(trimmedCode)) {
     return json({ error: "deviceId and a 4-digit code are required" }, 400);
@@ -578,6 +624,9 @@ async function actionLocalCodeVerify(userId: string, body: any) {
     typeof keyProof !== "string" || !BASE64_32_BYTES.test(keyProof)
   ) {
     return json({ error: "Update SD Chat on this device to pair it" }, 400);
+  }
+  if (kemPublicKey != null && !isBase64KemBlob(kemPublicKey)) {
+    return json({ error: "kemPublicKey must be an ML-KEM-1024 public key" }, 400);
   }
   if (!(await assertOwnDevice(userId, deviceId))) {
     return json({ error: "Unknown device" }, 403);
@@ -625,6 +674,7 @@ async function actionLocalCodeVerify(userId: string, body: any) {
     updatePayload.status = "verified";
     updatePayload.verified_by_device_id = deviceId;
     updatePayload.requester_ephemeral_pub = ephemeralPublicKey;
+    updatePayload.requester_ephemeral_kem_pub = kemPublicKey ?? null;
     updatePayload.requester_key_proof = keyProof;
   } else if (newAttempts >= LOCAL_CODE_MAX_ATTEMPTS) {
     updatePayload.locked_until = new Date(now + LOCAL_CODE_LOCKOUT_MS).toISOString();
@@ -662,6 +712,38 @@ async function actionLocalCodeVerify(userId: string, body: any) {
   }
 
   return json({ verified: false, attemptsRemaining: Math.max(LOCAL_CODE_MAX_ATTEMPTS - newAttempts, 0) });
+}
+
+// OLD DEVICE: leave the KEM ciphertext of the sealed QR on its verified code,
+// for the new device to read with local-code-status. Public data, bound into
+// the seal: a swapped one only makes the QR fail to open. Gives the new device
+// a fresh TTL to scan; a verified code can't be guessed at any more.
+async function actionLocalCodeKem(userId: string, body: any) {
+  const { deviceId, kemCiphertext } = body;
+  if (!isNonEmptyString(deviceId) || !isBase64KemBlob(kemCiphertext)) {
+    return json({ error: "deviceId and an ML-KEM-1024 kemCiphertext are required" }, 400);
+  }
+  if (!(await assertOwnDevice(userId, deviceId))) {
+    return json({ error: "Unknown device" }, 403);
+  }
+
+  const { data, error } = await db
+    .from("local_pairing_codes")
+    .update({ kem_ciphertext: kemCiphertext, expires_at: new Date(Date.now() + LOCAL_CODE_TTL_MS).toISOString() })
+    .eq("user_id", userId)
+    .eq("issued_by_device_id", deviceId)
+    .eq("status", "verified")
+    .gt("expires_at", new Date().toISOString())
+    .select("id");
+
+  if (error) {
+    console.error("local-code-kem failed:", error);
+    return json({ error: "Failed to store the pairing data" }, 500);
+  }
+  if (!data || data.length === 0) {
+    return json({ error: "No verified pairing code from this device" }, 409);
+  }
+  return json({ ok: true });
 }
 
 async function actionLocalCodeCancel(userId: string, body: any) {
@@ -726,6 +808,8 @@ Deno.serve(async (req: Request) => {
         return await actionLocalCodeStatus(user.id);
       case "local-code-verify":
         return await actionLocalCodeVerify(user.id, body);
+      case "local-code-kem":
+        return await actionLocalCodeKem(user.id, body);
       case "local-code-cancel":
         return await actionLocalCodeCancel(user.id, body);
       default:

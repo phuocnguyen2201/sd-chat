@@ -7,10 +7,11 @@ import { KeyObject, PairDataPayload, PairInitPayload } from '@/utility/types/use
 const PAIRING_INFO = 'sd-chat-device-pairing-v1';
 const PAIR_TTL_MS = 60_000;
 
-// The receiving device's ephemeral secret key never leaves memory: not
+// The receiving device's ephemeral secret keys never leave memory: not
 // persisted, not passed through navigation params, discarded after one use
-// or on timeout/cancel.
+// or on timeout/cancel. X25519 plus ML-KEM-1024 (hybrid, v2).
 let ephemeralKeyPair: { publicKey: Uint8Array; secretKey: Uint8Array } | null = null;
+let ephemeralKemKeyPair: { publicKey: Uint8Array; secretKey: Uint8Array } | null = null;
 
 export const DevicePairing = {
   /**
@@ -20,6 +21,7 @@ export const DevicePairing = {
   startPairing(userId?: string): PairInitPayload {
     this.reset();
     ephemeralKeyPair = MessageEncryption.generateEphemeralKeyPair();
+    ephemeralKemKeyPair = MessageEncryption.generateEphemeralKemKeyPair();
     return {
       req: 'pair_init',
       ephemeralPublicKey: MessageEncryption.bytesToBase64(ephemeralKeyPair.publicKey),
@@ -29,59 +31,74 @@ export const DevicePairing = {
   },
 
   /**
-   * Called on the device that already HAS the keys, after it scanned a
-   * pair_init QR. Seals the key material to the peer's public key so only
-   * that specific device (the one holding the matching secret key) can
-   * read it back out.
+   * Called on the device that already HAS the keys, with the new device's
+   * one-time public keys from the pairing code row. Seals the key material
+   * (hybrid) so only the device holding both matching secret keys can read
+   * it. The QR gets `qr`; `kemCiphertext` is too big for it and goes to the
+   * pairing code row (LocalPairingCode.putKemCiphertext).
    */
-  async sealForPeer(peerPublicKeyBase64: string, payload: KeyObject): Promise<PairDataPayload> {
+  async sealForPeer(
+    peerPublicKeyBase64: string,
+    peerKemPublicKeyBase64: string,
+    payload: KeyObject
+  ): Promise<{ qr: PairDataPayload; kemCiphertext: string }> {
     const senderEphemeral = MessageEncryption.generateEphemeralKeyPair();
-    const peerPublicKey = MessageEncryption.base64ToBytes(peerPublicKeyBase64);
     const plaintext = new TextEncoder().encode(JSON.stringify(payload));
 
     try {
-      const { ciphertext, nonce } = await MessageEncryption.ecdhSeal(
+      const { ciphertext, nonce, kemCiphertext } = await MessageEncryption.hybridSeal(
         plaintext,
-        peerPublicKey,
+        MessageEncryption.base64ToBytes(peerPublicKeyBase64),
+        MessageEncryption.base64ToBytes(peerKemPublicKeyBase64),
         senderEphemeral.secretKey,
         PAIRING_INFO
       );
 
       return {
-        req: 'pair_data',
-        senderEphemeralPublicKey: MessageEncryption.bytesToBase64(senderEphemeral.publicKey),
-        ciphertext: MessageEncryption.bytesToBase64(ciphertext),
-        nonce: MessageEncryption.bytesToBase64(nonce),
-        expiresAt: Date.now() + PAIR_TTL_MS,
+        qr: {
+          req: 'pair_data',
+          v: 2,
+          senderEphemeralPublicKey: MessageEncryption.bytesToBase64(senderEphemeral.publicKey),
+          ciphertext: MessageEncryption.bytesToBase64(ciphertext),
+          nonce: MessageEncryption.bytesToBase64(nonce),
+          expiresAt: Date.now() + PAIR_TTL_MS,
+        },
+        kemCiphertext: MessageEncryption.bytesToBase64(kemCiphertext),
       };
     } finally {
       senderEphemeral.secretKey.fill(0);
+      plaintext.fill(0);
     }
   },
 
   /**
    * Called on the receiving device after it scans the pair_data QR shown
-   * by the sending device. Only succeeds if this device is still holding
-   * the secret key matching the public key it advertised in startPairing.
+   * by the sending device, with the KEM ciphertext from the pairing code row.
+   * Only succeeds if this device is still holding the secret keys matching
+   * the public keys it advertised in startPairing.
+   *
+   * An X25519-only (v1) QR is refused: this device always offers a KEM key,
+   * so v1 can only mean an outdated sender or a downgrade attempt.
    */
-  async openFromPeer(data: PairDataPayload): Promise<KeyObject> {
-    if (!ephemeralKeyPair) {
+  async openFromPeer(data: PairDataPayload, kemCiphertextBase64: string | null): Promise<KeyObject> {
+    if (!ephemeralKeyPair || !ephemeralKemKeyPair) {
       throw new Error('No pairing in progress on this device');
     }
     if (!Number.isFinite(data.expiresAt) || Date.now() > data.expiresAt) {
       this.reset();
       throw new Error('Pairing code expired, start again');
     }
+    if (data.v !== 2 || !kemCiphertextBase64) {
+      throw new PairingVersionError();
+    }
 
-    const senderPublicKey = MessageEncryption.base64ToBytes(data.senderEphemeralPublicKey);
-    const ciphertext = MessageEncryption.base64ToBytes(data.ciphertext);
-    const nonce = MessageEncryption.base64ToBytes(data.nonce);
-
-    const plaintextBytes = await MessageEncryption.ecdhOpen(
-      ciphertext,
-      nonce,
-      senderPublicKey,
+    const plaintextBytes = await MessageEncryption.hybridOpen(
+      MessageEncryption.base64ToBytes(data.ciphertext),
+      MessageEncryption.base64ToBytes(data.nonce),
+      MessageEncryption.base64ToBytes(kemCiphertextBase64),
+      MessageEncryption.base64ToBytes(data.senderEphemeralPublicKey),
       ephemeralKeyPair.secretKey,
+      ephemeralKemKeyPair,
       PAIRING_INFO
     );
 
@@ -98,14 +115,31 @@ export const DevicePairing = {
     return ephemeralKeyPair ? MessageEncryption.bytesToBase64(ephemeralKeyPair.publicKey) : null;
   },
 
-  /** Wipe the in-memory ephemeral key pair (cancel, timeout, or unmount). */
+  /** Base64 public half of the pending one-time ML-KEM key pair, or null when none. */
+  kemPublicKey(): string | null {
+    return ephemeralKemKeyPair ? MessageEncryption.bytesToBase64(ephemeralKemKeyPair.publicKey) : null;
+  },
+
+  /** Wipe the in-memory ephemeral key pairs (cancel, timeout, or unmount). */
   reset(): void {
     if (ephemeralKeyPair) {
       ephemeralKeyPair.secretKey.fill(0);
       ephemeralKeyPair = null;
     }
+    if (ephemeralKemKeyPair) {
+      ephemeralKemKeyPair.secretKey.fill(0);
+      ephemeralKemKeyPair = null;
+    }
   },
 };
+
+/** The other device sent an X25519-only (v1) pairing: it needs updating. */
+export class PairingVersionError extends Error {
+  constructor() {
+    super('The other device runs an older version of SD Chat. Update it, then pair again.');
+    this.name = 'PairingVersionError';
+  }
+}
 
 export function isPairInitPayload(value: unknown): value is PairInitPayload {
   return (

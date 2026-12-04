@@ -27,7 +27,7 @@ jest.mock('../DevicePairingFunctionClient', () => ({
   },
 }));
 
-import { RemoteDevicePairing, RemotePairingCheckError } from '../RemoteDevicePairing';
+import { RemoteDevicePairing, RemotePairingCheckError, RemotePairingVersionError } from '../RemoteDevicePairing';
 import {
   remotePairingCheck,
   remotePairingCheckMatches,
@@ -51,6 +51,7 @@ const payload: KeyObject = {
 };
 
 const random32 = () => MessageEncryption.bytesToBase64(new Uint8Array(require('crypto').randomBytes(32)));
+const randomKem = () => MessageEncryption.bytesToBase64(MessageEncryption.generateEphemeralKemKeyPair().publicKey);
 
 /** An honest relay: stores what each side sends and hands it to the other. */
 function honestRelay() {
@@ -58,7 +59,7 @@ function honestRelay() {
   mockHandler = ({ action, payload: p }) => {
     switch (action) {
       case 'create':
-        Object.assign(row, { key: p.ephemeralPublicKey, commitment: p.commitment, status: 'pending' });
+        Object.assign(row, { key: p.ephemeralPublicKey, kemKey: p.kemPublicKey, commitment: p.commitment, status: 'pending' });
         return { requestId: REQUEST, expiresAt: 'later' };
       case 'challenge':
         expect(p.requesterEphemeralPublicKey).toBe(row.key);
@@ -66,14 +67,19 @@ function honestRelay() {
         Object.assign(row, { approverNonce: p.approverNonce, status: 'challenged' });
         return { ok: true };
       case 'reveal':
-        expect(verifyRemotePairingCommitment(row.key, p.requesterNonce, row.commitment)).toBe(true);
+        expect(verifyRemotePairingCommitment(row.key, row.kemKey, p.requesterNonce, row.commitment)).toBe(true);
         Object.assign(row, { requesterNonce: p.requesterNonce, status: 'revealed' });
         return { ok: true };
       case 'approve':
         Object.assign(row, { sealed: p, status: 'approved' });
         return { requestId: REQUEST, expiresAt: 'later' };
       case 'fetch-key':
-        return { senderEphemeralPublicKey: row.sealed.senderEphemeralPublicKey, ciphertext: row.sealed.ciphertext, nonce: row.sealed.nonce };
+        return {
+          senderEphemeralPublicKey: row.sealed.senderEphemeralPublicKey,
+          ciphertext: row.sealed.ciphertext,
+          nonce: row.sealed.nonce,
+          kemCiphertext: row.sealed.kemCiphertext,
+        };
       case 'deny':
         row.status = 'denied';
         return { ok: true };
@@ -96,6 +102,7 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.challenge(OLD_DEVICE, {
       requestId: REQUEST,
       requestingEphemeralPublicKey: row.key,
+      requestingEphemeralKemPublicKey: row.kemKey,
       requesterCommitment: row.commitment,
     });
     const shownOnNew = await RemoteDevicePairing.reveal(NEW_DEVICE, USER, REQUEST, row.approverNonce);
@@ -115,6 +122,7 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.challenge(OLD_DEVICE, {
       requestId: REQUEST,
       requestingEphemeralPublicKey: row.key,
+      requestingEphemeralKemPublicKey: row.kemKey,
       requesterCommitment: row.commitment,
     });
     const shownOnNew = await RemoteDevicePairing.reveal(NEW_DEVICE, USER, REQUEST, row.approverNonce);
@@ -138,8 +146,9 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.createRequest(NEW_DEVICE);
 
     const attackerKey = MessageEncryption.bytesToBase64(MessageEncryption.generateEphemeralKeyPair().publicKey);
+    const attackerKemKey = randomKem();
     const attackerNonce = random32();
-    const attackerCommitment = remotePairingCommitment(attackerKey, attackerNonce);
+    const attackerCommitment = remotePairingCommitment(attackerKey, attackerKemKey, attackerNonce);
 
     mockHandler = ({ action, payload: p }) => {
       if (action === 'challenge') {
@@ -161,6 +170,7 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.challenge(OLD_DEVICE, {
       requestId: REQUEST,
       requestingEphemeralPublicKey: attackerKey,
+      requestingEphemeralKemPublicKey: attackerKemKey,
       requesterCommitment: attackerCommitment,
     });
     // The server forwards the old device's nonce; the new device shows its value.
@@ -171,6 +181,7 @@ describe('remote pairing check value', () => {
       userId: USER,
       requestId: REQUEST,
       ephemeralPublicKey: attackerKey,
+      kemPublicKey: attackerKemKey,
       approverNonce: row.approverNonce,
       requesterNonce: attackerNonce,
     });
@@ -188,6 +199,7 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.challenge(OLD_DEVICE, {
       requestId: REQUEST,
       requestingEphemeralPublicKey: row.key,
+      requestingEphemeralKemPublicKey: row.kemKey,
       requesterCommitment: row.commitment,
     });
 
@@ -197,6 +209,7 @@ describe('remote pairing check value', () => {
       userId: USER,
       requestId: REQUEST,
       ephemeralPublicKey: row.key,
+      kemPublicKey: row.kemKey,
       approverNonce: row.approverNonce,
       requesterNonce: chosenNonce,
     });
@@ -214,6 +227,7 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.challenge(OLD_DEVICE, {
       requestId: REQUEST,
       requestingEphemeralPublicKey: challengedKey,
+      requestingEphemeralKemPublicKey: row.kemKey,
       requesterCommitment: row.commitment,
     });
     const shownOnNew = await RemoteDevicePairing.reveal(NEW_DEVICE, USER, REQUEST, row.approverNonce);
@@ -222,6 +236,55 @@ describe('remote pairing check value', () => {
     await RemoteDevicePairing.approve(OLD_DEVICE, USER, row.requesterNonce, shownOnNew, payload);
     // The real new device (holder of challengedKey) can open it.
     expect(await RemoteDevicePairing.fetchAndUnwrap(NEW_DEVICE, REQUEST)).toEqual(payload);
+  });
+
+  it('catches a server that swaps only the KEM key, keeping the real X25519 key', async () => {
+    const row = honestRelay();
+    await RemoteDevicePairing.createRequest(NEW_DEVICE);
+    const realCommitment = row.commitment;
+
+    // Same X25519 key, attacker's KEM key: the real commitment no longer opens,
+    // and a fresh commitment for the swapped pair can't produce the shown value.
+    await RemoteDevicePairing.challenge(OLD_DEVICE, {
+      requestId: REQUEST,
+      requestingEphemeralPublicKey: row.key,
+      requestingEphemeralKemPublicKey: randomKem(),
+      requesterCommitment: realCommitment,
+    });
+    const shownOnNew = await RemoteDevicePairing.reveal(NEW_DEVICE, USER, REQUEST, row.approverNonce);
+    await expect(
+      RemoteDevicePairing.approve(OLD_DEVICE, USER, row.requesterNonce, shownOnNew, payload)
+    ).rejects.toBeInstanceOf(RemotePairingCheckError);
+    expect(mockCalls.some((c) => c.action === 'approve')).toBe(false);
+  });
+
+  it('refuses a v1 request (no KEM key) before sending anything', async () => {
+    const row = honestRelay();
+    await RemoteDevicePairing.createRequest(NEW_DEVICE);
+    await expect(
+      RemoteDevicePairing.challenge(OLD_DEVICE, {
+        requestId: REQUEST,
+        requestingEphemeralPublicKey: row.key,
+        requestingEphemeralKemPublicKey: null,
+        requesterCommitment: row.commitment,
+      })
+    ).rejects.toBeInstanceOf(RemotePairingVersionError);
+    expect(mockCalls.some((c) => c.action === 'challenge')).toBe(false);
+  });
+
+  it('refuses a sealed key with no KEM ciphertext on the new device (downgrade)', async () => {
+    const row = honestRelay();
+    await RemoteDevicePairing.createRequest(NEW_DEVICE);
+    await RemoteDevicePairing.challenge(OLD_DEVICE, {
+      requestId: REQUEST,
+      requestingEphemeralPublicKey: row.key,
+      requestingEphemeralKemPublicKey: row.kemKey,
+      requesterCommitment: row.commitment,
+    });
+    const shownOnNew = await RemoteDevicePairing.reveal(NEW_DEVICE, USER, REQUEST, row.approverNonce);
+    await RemoteDevicePairing.approve(OLD_DEVICE, USER, row.requesterNonce, shownOnNew, payload);
+    row.sealed.kemCiphertext = undefined;
+    await expect(RemoteDevicePairing.fetchAndUnwrap(NEW_DEVICE, REQUEST)).rejects.toThrow(/post-quantum/);
   });
 
   it('refuses to reveal for a request this device did not make', async () => {
@@ -238,6 +301,7 @@ describe('RemotePairingCheck helpers', () => {
     userId: USER,
     requestId: REQUEST,
     ephemeralPublicKey: random32(),
+    kemPublicKey: randomKem(),
     approverNonce: random32(),
     requesterNonce: random32(),
   };
@@ -248,6 +312,7 @@ describe('RemotePairingCheck helpers', () => {
     for (const k of ['ephemeralPublicKey', 'approverNonce', 'requesterNonce'] as const) {
       expect(remotePairingCheck({ ...input, [k]: random32() })).not.toBe(base);
     }
+    expect(remotePairingCheck({ ...input, kemPublicKey: randomKem() })).not.toBe(base);
     expect(remotePairingCheck({ ...input, requestId: 'req-2' })).not.toBe(base);
     expect(remotePairingCheck({ ...input, userId: 'someone-else' })).not.toBe(base);
   });
@@ -260,8 +325,18 @@ describe('RemotePairingCheck helpers', () => {
     expect(remotePairingCheckMatches(value, 'abcdef')).toBe(false);
   });
 
-  it('rejects keys and nonces that are not 32 bytes', () => {
-    expect(() => remotePairingCommitment('AAAA', random32())).toThrow('Invalid public key');
-    expect(verifyRemotePairingCommitment(random32(), 'AAAA', random32())).toBe(false);
+  it('rejects keys and nonces of the wrong size', () => {
+    expect(() => remotePairingCommitment('AAAA', randomKem(), random32())).toThrow('Invalid public key');
+    expect(() => remotePairingCommitment(random32(), random32(), random32())).toThrow('Invalid KEM public key');
+    expect(verifyRemotePairingCommitment(random32(), randomKem(), 'AAAA', random32())).toBe(false);
+  });
+
+  it('commits to the KEM key: a different one does not open the commitment', () => {
+    const key = random32();
+    const nonce = random32();
+    const kem = randomKem();
+    const commitment = remotePairingCommitment(key, kem, nonce);
+    expect(verifyRemotePairingCommitment(key, kem, nonce, commitment)).toBe(true);
+    expect(verifyRemotePairingCommitment(key, randomKem(), nonce, commitment)).toBe(false);
   });
 });

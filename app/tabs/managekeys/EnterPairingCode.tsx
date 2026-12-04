@@ -104,9 +104,10 @@ export default function EnterPairingCode() {
                 DevicePairing.startPairing(user.id);
             }
             const ephemeralPublicKey = DevicePairing.publicKey()!;
-            const keyProof = LocalKeyTransfer.computeKeyProof(user.id, digits, ephemeralPublicKey);
+            const kemPublicKey = DevicePairing.kemPublicKey()!;
+            const keyProof = LocalKeyTransfer.computeKeyProof(user.id, digits, ephemeralPublicKey, kemPublicKey);
 
-            const result = await LocalPairingCode.verify(deviceRowId, digits, ephemeralPublicKey, keyProof);
+            const result = await LocalPairingCode.verify(deviceRowId, digits, ephemeralPublicKey, kemPublicKey, keyProof);
 
             if (result.verified) {
                 verifiedRef.current = true;
