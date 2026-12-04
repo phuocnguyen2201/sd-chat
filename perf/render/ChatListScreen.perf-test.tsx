@@ -6,8 +6,8 @@
  * so each keystroke is worth tracking. Data comes from mocked APIs; nothing
  * talks to Supabase or SQLite.
  */
-import { jest, test } from '@jest/globals';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { expect, jest, test } from '@jest/globals';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { measureRenders } from 'reassure';
 
 // Reassure repeats each scenario ~10 times, so the 5 s default is too short.
@@ -102,6 +102,8 @@ test('Chat list: typing a 6-character search with 50 conversations', async () =>
       text += ch;
       await fireEvent.changeText(input, text);
     }
+    // Count the render that applies the filter too, however it is scheduled.
+    await waitFor(() => expect(screen.queryByText('Peer 3')).toBeNull(), { timeout: 10_000 });
   };
   await measureRenders(<Chat />, { scenario });
 });
