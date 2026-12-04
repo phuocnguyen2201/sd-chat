@@ -16,6 +16,8 @@ import { ConversationKeyManager } from '@/utility/securedMessage/ConversationKey
 import {
   resolveConversationKeyInteractive,
   backfillMissingWrappedKeys,
+  wrapConversationKeyFor,
+  WrappedConversationKey,
   ConversationKeyLookup,
   PeerKeyWrapper,
 } from '@/utility/securedMessage/ConversationKeyResolver';
@@ -162,6 +164,41 @@ export default function Chat() {
         }
       }
 
+      // Generate group conversation key
+      const conversationKey = await MessageEncryption.createConversationKey();
+
+      /*  Wrap the conversation key for each participant
+        for example:
+        Current user also the creator of the group chat:
+        - User A (creator): private_key_A + public_key_A
+        - User B: private_key_A + public_key_B
+        - User C: private_key_A + public_key_C
+
+        All wraps happen before the group exists, so a wrap that throws (no
+        private key on this device, or a member's pinned post-quantum key gone
+        or changed) leaves no half-created group behind.
+        Hybrid (v2) for members with a post-quantum key, X25519 only otherwise.
+      */
+      const wrappedRows: Array<{ recipientId: string } & WrappedConversationKey> = [];
+      for (const pkEntry of publicKeys) {
+        const recipientId = pkEntry?.id;
+        const public_key = pkEntry?.public_key;
+
+        if (!recipientId || !public_key) {
+          console.warn(`Public key not found for user ${recipientId}, skipping key storage.`);
+          continue;
+        }
+
+        const wrapped = await wrapConversationKeyFor(
+          conversationKey,
+          userId,
+          recipientId,
+          public_key,
+          pkEntry.kem_public_key ?? null
+        );
+        wrappedRows.push({ recipientId, ...wrapped });
+      }
+
       // create group conversation ID
       const { data, error } = await conversationAPI.createGroupConversation(name , userId, recipientIds);
 
@@ -173,47 +210,22 @@ export default function Chat() {
         throw new Error('Invalid conversation data received');
       }
 
-      // Generate group conversation key
-      const conversationKey = await MessageEncryption.createConversationKey();
-
-      // Wrap and store the conversation key for each participant
-      for (const pkEntry of publicKeys) {
-        const recipientId = pkEntry?.id;
-        const public_key = pkEntry?.public_key;
-
-        if (!recipientId || !public_key) {
-          console.warn(`Public key not found for user ${recipientId}, skipping key storage.`);
-          continue;
-        }
-
-        /*  Wrap the conversation key for each participant
-          for example:
-          Current user also the creator of the group chat:
-          - User A (creator): private_key_A + public_key_A
-          - User B: private_key_A + public_key_B
-          - User C: private_key_A + public_key_C
-        */ 
-
-        // Throws when this device has no private key - never silently skipped.
-        const wrappedKeyForEachParticipants = await MessageEncryption.wrapConversationKey(
-          conversationKey,
-          MessageEncryption.base64ToBytes(public_key),
-          userId
-        );
-
+      // Store the wrapped conversation key for each participant
+      for (const row of wrappedRows) {
         const { error: storeError } = await conversationAPI.storeConversationKey(
           data.conversation_id,
-          recipientId,
-          MessageEncryption.bytesToBase64(wrappedKeyForEachParticipants.wrappedKey),
-          MessageEncryption.bytesToBase64(wrappedKeyForEachParticipants.nonce),
+          row.recipientId,
+          row.wrappedKey,
+          row.nonce,
           // Every row was wrapped with the creator's private key, so the
           // creator's public key is what opens it - including their own row.
           groupCreatorPublicKey,
+          row.kemCiphertext,
         );
 
         // The creator's own row is the one that makes the key recoverable, so
         // without it the key must not be kept or used.
-        if (storeError && recipientId === userId) {
+        if (storeError && row.recipientId === userId) {
           throw new Error(storeError.message || 'Failed to store the conversation key');
         }
       }
@@ -304,18 +316,18 @@ export default function Chat() {
       away rather than kept on this device only. wrapConversationKey throws
       when there is no private key, which the caller reports.
     */
-    const wrappedForSelf = await MessageEncryption.wrapConversationKey(
-      conversationKey,
-      MessageEncryption.base64ToBytes(profile.public_key),
-      userId
-    );
+    const wrappedForSelf = await wrapConversationKeyFor(conversationKey, userId, userId, profile.public_key);
+    // Before anything is stored: this throws if the recipient's pinned
+    // post-quantum key is gone or changed, and nothing should be half-written.
+    const wrappedForRecipient = await wrapConversationKeyFor(conversationKey, userId, recipientId, recipientPublicKey);
 
     const { error: selfError } = await conversationAPI.storeConversationKey(
       conversationId,
       userId,
-      MessageEncryption.bytesToBase64(wrappedForSelf.wrappedKey),
-      MessageEncryption.bytesToBase64(wrappedForSelf.nonce),
-      profile.public_key
+      wrappedForSelf.wrappedKey,
+      wrappedForSelf.nonce,
+      profile.public_key,
+      wrappedForSelf.kemCiphertext
     );
 
     if (selfError) {
@@ -323,18 +335,13 @@ export default function Chat() {
       return null;
     }
 
-    const wrappedForRecipient = await MessageEncryption.wrapConversationKey(
-      conversationKey,
-      recipientKeyBytes,
-      userId
-    );
-
     const { error: recipientError } = await conversationAPI.storeConversationKey(
       conversationId,
       recipientId,
-      MessageEncryption.bytesToBase64(wrappedForRecipient.wrappedKey),
-      MessageEncryption.bytesToBase64(wrappedForRecipient.nonce),
-      profile.public_key
+      wrappedForRecipient.wrappedKey,
+      wrappedForRecipient.nonce,
+      profile.public_key,
+      wrappedForRecipient.kemCiphertext
     );
 
     if (recipientError) {

@@ -15,7 +15,7 @@ jest.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 0,
 }));
 
-import { DevicePairing, isPairDataPayload, isPairInitPayload } from '../DevicePairing';
+import { DevicePairing, PairingVersionError, isPairDataPayload, isPairInitPayload } from '../DevicePairing';
 import { LocalKeyTransfer, isLegacyPlaintextPayload } from '../LocalKeyTransfer';
 import { MessageEncryption } from '../secured';
 import { KeyObject } from '@/utility/types/user';
@@ -33,81 +33,104 @@ const payload: KeyObject = {
 
 afterEach(() => DevicePairing.reset());
 
+/** The old device's side: seal to the one-time keys this (new) device just made. */
+const seal = () => DevicePairing.sealForPeer(DevicePairing.publicKey()!, DevicePairing.kemPublicKey()!, payload);
+
 describe('sealed key QR', () => {
   it('opens on the device that made the one-time key', async () => {
     DevicePairing.startPairing(USER);
-    const qr = JSON.parse(JSON.stringify(await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload)));
+    const sealed = await seal();
+    const qr = JSON.parse(JSON.stringify(sealed.qr));
 
     expect(isPairDataPayload(qr)).toBe(true);
     expect(JSON.stringify(qr)).not.toContain(payload.private_key);
-    await expect(DevicePairing.openFromPeer(qr)).resolves.toEqual(payload);
+    await expect(DevicePairing.openFromPeer(qr, sealed.kemCiphertext)).resolves.toEqual(payload);
     expect(DevicePairing.isPairing()).toBe(false); // one use
   });
 
   it('cannot be opened by another device (e.g. from a photo)', async () => {
     DevicePairing.startPairing(USER);
-    const qr = await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload);
+    const { qr, kemCiphertext } = await seal();
 
     DevicePairing.startPairing(USER); // a different device's one-time key
-    await expect(DevicePairing.openFromPeer(qr)).rejects.toThrow(/authentication invalid/);
+    await expect(DevicePairing.openFromPeer(qr, kemCiphertext)).rejects.toThrow(/authentication invalid/);
   });
 
   it('cannot be opened with no pairing in progress', async () => {
     DevicePairing.startPairing(USER);
-    const qr = await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload);
+    const { qr, kemCiphertext } = await seal();
     DevicePairing.reset();
-    await expect(DevicePairing.openFromPeer(qr)).rejects.toThrow(/No pairing in progress/);
+    await expect(DevicePairing.openFromPeer(qr, kemCiphertext)).rejects.toThrow(/No pairing in progress/);
   });
 
   it('rejects a tampered ciphertext', async () => {
     DevicePairing.startPairing(USER);
-    const qr = await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload);
+    const { qr, kemCiphertext } = await seal();
     const bytes = MessageEncryption.base64ToBytes(qr.ciphertext);
     bytes[0] ^= 1;
     await expect(
-      DevicePairing.openFromPeer({ ...qr, ciphertext: MessageEncryption.bytesToBase64(bytes) })
+      DevicePairing.openFromPeer({ ...qr, ciphertext: MessageEncryption.bytesToBase64(bytes) }, kemCiphertext)
     ).rejects.toThrow(/authentication invalid/);
   });
 
   it('rejects an expired QR', async () => {
     DevicePairing.startPairing(USER);
-    const qr = await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload);
-    await expect(DevicePairing.openFromPeer({ ...qr, expiresAt: Date.now() - 1 })).rejects.toThrow(/expired/);
+    const { qr, kemCiphertext } = await seal();
+    await expect(DevicePairing.openFromPeer({ ...qr, expiresAt: Date.now() - 1 }, kemCiphertext)).rejects.toThrow(/expired/);
   });
 
   it('treats a NaN expiresAt as expired', async () => {
     DevicePairing.startPairing(USER);
-    const qr = await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload);
-    await expect(DevicePairing.openFromPeer({ ...qr, expiresAt: NaN })).rejects.toThrow(/expired/);
+    const { qr, kemCiphertext } = await seal();
+    await expect(DevicePairing.openFromPeer({ ...qr, expiresAt: NaN }, kemCiphertext)).rejects.toThrow(/expired/);
   });
 
   it('treats a missing expiresAt as expired', async () => {
     DevicePairing.startPairing(USER);
-    const qr = await DevicePairing.sealForPeer(DevicePairing.publicKey()!, payload);
+    const { qr, kemCiphertext } = await seal();
     const { expiresAt: _drop, ...rest } = qr;
-    await expect(DevicePairing.openFromPeer(rest as typeof qr)).rejects.toThrow(/expired/);
+    await expect(DevicePairing.openFromPeer(rest as typeof qr, kemCiphertext)).rejects.toThrow(/expired/);
   });
 
   it('rejects a successfully-decrypted but non-JSON payload', async () => {
     DevicePairing.startPairing(USER);
     const senderEphemeral = MessageEncryption.generateEphemeralKeyPair();
     // 'sd-chat-device-pairing-v1' mirrors DevicePairing's private PAIRING_INFO constant.
-    const { ciphertext, nonce } = await MessageEncryption.ecdhSeal(
+    const { ciphertext, nonce, kemCiphertext } = await MessageEncryption.hybridSeal(
       new TextEncoder().encode('not valid json'),
       MessageEncryption.base64ToBytes(DevicePairing.publicKey()!),
+      MessageEncryption.base64ToBytes(DevicePairing.kemPublicKey()!),
       senderEphemeral.secretKey,
       'sd-chat-device-pairing-v1'
     );
     const qr = {
       req: 'pair_data' as const,
+      v: 2 as const,
       senderEphemeralPublicKey: MessageEncryption.bytesToBase64(senderEphemeral.publicKey),
       ciphertext: MessageEncryption.bytesToBase64(ciphertext),
       nonce: MessageEncryption.bytesToBase64(nonce),
       expiresAt: Date.now() + 60_000,
     };
-    await expect(DevicePairing.openFromPeer(qr)).rejects.toThrow();
+    await expect(DevicePairing.openFromPeer(qr, MessageEncryption.bytesToBase64(kemCiphertext))).rejects.toThrow();
     // The pairing state resets before JSON.parse runs, so the failed parse doesn't leave it stuck open.
     expect(DevicePairing.isPairing()).toBe(false);
+  });
+
+  it('refuses a v1 (X25519-only) QR, and one without its KEM ciphertext', async () => {
+    DevicePairing.startPairing(USER);
+    const { qr, kemCiphertext } = await seal();
+    const { v: _v, ...v1 } = qr;
+    await expect(DevicePairing.openFromPeer(v1, kemCiphertext)).rejects.toBeInstanceOf(PairingVersionError);
+    await expect(DevicePairing.openFromPeer(qr, null)).rejects.toBeInstanceOf(PairingVersionError);
+    // Still pairing: the user can update the other device and try again.
+    await expect(DevicePairing.openFromPeer(qr, kemCiphertext)).resolves.toEqual(payload);
+  });
+
+  it('fails when the KEM ciphertext from the code row was swapped', async () => {
+    DevicePairing.startPairing(USER);
+    const { qr } = await seal();
+    const other = await seal();
+    await expect(DevicePairing.openFromPeer(qr, other.kemCiphertext)).rejects.toThrow(/authentication invalid/);
   });
 
   it('starting again discards the previous ephemeral key and issues a new one', () => {
@@ -148,30 +171,37 @@ describe('isPairInitPayload', () => {
 describe('key proof', () => {
   const pub = () => {
     DevicePairing.startPairing(USER);
-    return DevicePairing.publicKey()!;
+    return { key: DevicePairing.publicKey()!, kem: DevicePairing.kemPublicKey()! };
   };
 
-  it('verifies with the same user, code and key', () => {
-    const key = pub();
-    const proof = LocalKeyTransfer.computeKeyProof(USER, CODE, key);
-    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, key, proof)).toBe(true);
+  it('verifies with the same user, code and keys', () => {
+    const { key, kem } = pub();
+    const proof = LocalKeyTransfer.computeKeyProof(USER, CODE, key, kem);
+    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, key, kem, proof)).toBe(true);
   });
 
-  it('fails with a wrong code, wrong user or swapped key', () => {
-    const key = pub();
-    const proof = LocalKeyTransfer.computeKeyProof(USER, CODE, key);
+  it('fails with a wrong code, wrong user, or a swapped X25519 or KEM key', () => {
+    const { key, kem } = pub();
+    const proof = LocalKeyTransfer.computeKeyProof(USER, CODE, key, kem);
     const otherKey = MessageEncryption.bytesToBase64(MessageEncryption.generateEphemeralKeyPair().publicKey);
+    const otherKem = MessageEncryption.bytesToBase64(MessageEncryption.generateEphemeralKemKeyPair().publicKey);
 
-    expect(LocalKeyTransfer.verifyKeyProof(USER, '4822', key, proof)).toBe(false);
-    expect(LocalKeyTransfer.verifyKeyProof('someone-else', CODE, key, proof)).toBe(false);
-    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, otherKey, proof)).toBe(false);
-    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, key, 'not base64!')).toBe(false);
+    expect(LocalKeyTransfer.verifyKeyProof(USER, '4822', key, kem, proof)).toBe(false);
+    expect(LocalKeyTransfer.verifyKeyProof('someone-else', CODE, key, kem, proof)).toBe(false);
+    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, otherKey, kem, proof)).toBe(false);
+    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, key, otherKem, proof)).toBe(false);
+    expect(LocalKeyTransfer.verifyKeyProof(USER, CODE, key, kem, 'not base64!')).toBe(false);
   });
 
-  it('pairing check is 4 hex chars and stable per key', () => {
-    const key = pub();
-    expect(LocalKeyTransfer.pairingCheck(key)).toMatch(/^[0-9A-F]{4}$/);
-    expect(LocalKeyTransfer.pairingCheck(key)).toBe(LocalKeyTransfer.pairingCheck(key));
+  it('pairing check is 4 hex chars, stable per key pair, and covers the KEM key', () => {
+    const { key, kem } = pub();
+    expect(LocalKeyTransfer.pairingCheck(key, kem)).toMatch(/^[0-9A-F]{4}$/);
+    expect(LocalKeyTransfer.pairingCheck(key, kem)).toBe(LocalKeyTransfer.pairingCheck(key, kem));
+    // 16 bits, so a single other key could collide by chance; three won't.
+    const others = [0, 1, 2].map(() =>
+      LocalKeyTransfer.pairingCheck(key, MessageEncryption.bytesToBase64(MessageEncryption.generateEphemeralKemKeyPair().publicKey))
+    );
+    expect(others.every((c) => c === LocalKeyTransfer.pairingCheck(key, kem))).toBe(false);
   });
 
   it('issued code is read once', () => {

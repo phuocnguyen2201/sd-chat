@@ -4,6 +4,15 @@ import { sha512 } from '@noble/hashes/sha2';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as nacl from 'tweetnacl';
+import {
+  KEM,
+  KEM_CIPHERTEXT_BYTES,
+  KEM_PUBLIC_KEY_BYTES,
+  deriveDsaKeyPair,
+  deriveKemKeyPair,
+  hybridKey,
+  type PqKeyPair,
+} from './PqKeys';
 
 // Set up PRNG for tweetnacl using expo-crypto
 nacl.setPRNG((x, n) => {
@@ -63,6 +72,40 @@ export class MessageEncryption {
   private static readonly ALGORITHM = 'ChaCha20-Poly1305';
   private static readonly NONCE_SIZE = 12; // ChaCha20 uses 12-byte nonce
   private static readonly KEY_SIZE = 32; // 256-bit key
+  private static readonly WRAP_INFO_V2 = 'conversation-key-wrap-v2-hybrid';
+
+  // Derived PQ key pairs, per user and keyed by the identity key they came
+  // from, so a replaced identity key is picked up straight away (as in
+  // MessageSigning's ownKeyCache). ML-DSA-87 keygen is slow on Hermes.
+  private static readonly pqCache = new Map<string, { identity: string; kem?: PqKeyPair; dsa?: PqKeyPair }>();
+
+  private static ownPqKeyPair(userId: string, kind: 'kem' | 'dsa'): PqKeyPair | null {
+    const identity = this.getPrivateKey(userId);
+    if (!identity) return null;
+
+    let entry = this.pqCache.get(userId);
+    if (!entry || entry.identity !== identity) {
+      entry = { identity };
+      this.pqCache.set(userId, entry);
+    }
+    if (!entry[kind]) {
+      const secret = this.base64ToBytes(identity);
+      if (secret.length !== this.KEY_SIZE) return null;
+      entry[kind] = kind === 'kem' ? deriveKemKeyPair(secret) : deriveDsaKeyPair(secret);
+      secret.fill(0);
+    }
+    return entry[kind]!;
+  }
+
+  /** This device's ML-KEM-1024 key pair for `userId`, or null without an identity key. */
+  static ownKemKeyPair(userId: string): PqKeyPair | null {
+    return this.ownPqKeyPair(userId, 'kem');
+  }
+
+  /** This device's ML-DSA-87 key pair for `userId`, or null without an identity key. */
+  static ownPqSigningKeyPair(userId: string): PqKeyPair | null {
+    return this.ownPqKeyPair(userId, 'dsa');
+  }
 
   private static userKeyStorage(userId: string): string {
     if (!userId) {
@@ -421,6 +464,84 @@ static async unwrapConversationKey(
 }
 
 /**
+ * Hybrid (v2) wrap: X25519 between the two identity keys as in v1, plus an
+ * ML-KEM-1024 encapsulation to the recipient's KEM key, combined by
+ * PqKeys.hybridKey. A recording of the row stays safe unless both X25519
+ * and ML-KEM are broken.
+ */
+static async wrapConversationKeyV2(
+  conversationKey: Uint8Array,
+  recipientPublicKey: Uint8Array,
+  recipientKemPublicKey: Uint8Array,
+  userId: string
+): Promise<{ wrappedKey: Uint8Array; nonce: Uint8Array; kemCiphertext: Uint8Array }> {
+  if (recipientKemPublicKey.length !== KEM_PUBLIC_KEY_BYTES) {
+    throw new Error(`Invalid recipient KEM public key size: ${recipientKemPublicKey.length}`);
+  }
+  const prvKeyBase64 = await SecureStore.getItemAsync(this.userKeyStorage(userId));
+  if (!prvKeyBase64) {
+    throw new Error('No private key found');
+  }
+  const senderPrivateKey = this.base64ToBytes(prvKeyBase64);
+  if (recipientPublicKey.length !== this.KEY_SIZE || senderPrivateKey.length !== this.KEY_SIZE) {
+    throw new Error('Invalid key size for hybrid wrap');
+  }
+
+  const x25519Secret = nacl.box.before(recipientPublicKey, senderPrivateKey);
+  const { cipherText, sharedSecret } = KEM.encapsulate(recipientKemPublicKey);
+  const wrapKey = hybridKey(x25519Secret, sharedSecret, cipherText, recipientKemPublicKey, this.WRAP_INFO_V2);
+
+  const nonce = nacl.randomBytes(this.NONCE_SIZE);
+  const wrappedKey = new ChaCha20Poly1305(wrapKey).seal(nonce, conversationKey);
+
+  senderPrivateKey.fill(0);
+  x25519Secret.fill(0);
+  sharedSecret.fill(0);
+  wrapKey.fill(0);
+
+  return { wrappedKey, nonce, kemCiphertext: cipherText };
+}
+
+/** Inverse of wrapConversationKeyV2. Throws if any part was tampered with or the keys don't match. */
+static async unwrapConversationKeyV2(
+  wrappedKey: Uint8Array,
+  nonce: Uint8Array,
+  kemCiphertext: Uint8Array,
+  otherPartyPublicKey: Uint8Array,
+  userId: string
+): Promise<Uint8Array> {
+  if (kemCiphertext.length !== KEM_CIPHERTEXT_BYTES) {
+    throw new Error('Invalid KEM ciphertext size');
+  }
+  const kem = this.ownKemKeyPair(userId);
+  const prvKeyBase64 = await SecureStore.getItemAsync(this.userKeyStorage(userId));
+  if (!kem || !prvKeyBase64) {
+    throw new Error('No private key found');
+  }
+  const privateKey = this.base64ToBytes(prvKeyBase64);
+  if (otherPartyPublicKey.length !== this.KEY_SIZE || privateKey.length !== this.KEY_SIZE) {
+    throw new Error('Invalid key size for hybrid unwrap');
+  }
+
+  const x25519Secret = nacl.box.before(otherPartyPublicKey, privateKey);
+  // ML-KEM never throws on a wrong key (implicit rejection): it returns an
+  // unrelated secret, and the Poly1305 check below fails instead.
+  const kemSecret = KEM.decapsulate(kemCiphertext, kem.secretKey);
+  const unwrapKey = hybridKey(x25519Secret, kemSecret, kemCiphertext, kem.publicKey, this.WRAP_INFO_V2);
+  const conversationKey = new ChaCha20Poly1305(unwrapKey).open(nonce, wrappedKey);
+
+  privateKey.fill(0);
+  x25519Secret.fill(0);
+  kemSecret.fill(0);
+  unwrapKey.fill(0);
+
+  if (!conversationKey) {
+    throw new Error('Key unwrapping failed');
+  }
+  return conversationKey;
+}
+
+/**
  * HKDF-SHA512 (RFC 5869), via @noble/hashes. Replaces a hand-rolled
  * derivation (plain SHA-512 hashing, no HMAC, no salt, no expand chaining)
  * that shipped before this fix - see legacyKdfSha512, kept only so data
@@ -438,6 +559,9 @@ static async hkdfSha512(
  * Pre-RFC-5869 derivation: SHA-512(ikm) as "extract", then a single plain
  * hash (not HMAC) as "expand". Only used to OPEN data written before the
  * hkdfSha512 fix - never for new wraps/seals.
+ *
+ * TODO(pqc): drop this and v1 (X25519-only) reading altogether once the
+ * migration window in documentation/pqc-remediation.md has passed.
  */
 private static legacyKdfSha512(
   ikm: Uint8Array,
@@ -557,6 +681,75 @@ private static legacyKdfSha512(
       throw new Error('ECDH unwrap failed - authentication invalid');
     }
 
+    return plaintext;
+  }
+
+  /** A throwaway ML-KEM-1024 key pair for one pairing handshake (memory only). */
+  static generateEphemeralKemKeyPair(): PqKeyPair {
+    return KEM.keygen();
+  }
+
+  /**
+   * Hybrid ecdhSeal for device pairing: X25519 plus an ML-KEM-1024
+   * encapsulation to the receiving device's one-time KEM key. Derived with
+   * `<info>-v2-hybrid`, so a v2 seal can never be opened as v1 or vice versa.
+   */
+  static async hybridSeal(
+    plaintext: Uint8Array,
+    recipientPublicKey: Uint8Array,
+    recipientKemPublicKey: Uint8Array,
+    senderSecretKey: Uint8Array,
+    info: string
+  ): Promise<{ ciphertext: Uint8Array; nonce: Uint8Array; kemCiphertext: Uint8Array }> {
+    if (recipientPublicKey.length !== this.KEY_SIZE || senderSecretKey.length !== this.KEY_SIZE) {
+      throw new Error('Invalid key size for hybrid seal');
+    }
+    if (recipientKemPublicKey.length !== KEM_PUBLIC_KEY_BYTES) {
+      throw new Error('Invalid KEM public key size for hybrid seal');
+    }
+
+    const x25519Secret = nacl.box.before(recipientPublicKey, senderSecretKey);
+    const { cipherText, sharedSecret } = KEM.encapsulate(recipientKemPublicKey);
+    const sealKey = hybridKey(x25519Secret, sharedSecret, cipherText, recipientKemPublicKey, `${info}-v2-hybrid`);
+    const nonce = nacl.randomBytes(this.NONCE_SIZE);
+    const ciphertext = new ChaCha20Poly1305(sealKey).seal(nonce, plaintext);
+
+    x25519Secret.fill(0);
+    sharedSecret.fill(0);
+    sealKey.fill(0);
+
+    return { ciphertext, nonce, kemCiphertext: cipherText };
+  }
+
+  /** Inverse of hybridSeal. Throws unless both key pairs match what the sender sealed to. */
+  static async hybridOpen(
+    ciphertext: Uint8Array,
+    nonce: Uint8Array,
+    kemCiphertext: Uint8Array,
+    senderPublicKey: Uint8Array,
+    recipientSecretKey: Uint8Array,
+    recipientKem: PqKeyPair,
+    info: string
+  ): Promise<Uint8Array> {
+    if (senderPublicKey.length !== this.KEY_SIZE || recipientSecretKey.length !== this.KEY_SIZE) {
+      throw new Error('Invalid key size for hybrid open');
+    }
+    if (kemCiphertext.length !== KEM_CIPHERTEXT_BYTES) {
+      throw new Error('Invalid KEM ciphertext size for hybrid open');
+    }
+
+    const x25519Secret = nacl.box.before(senderPublicKey, recipientSecretKey);
+    const kemSecret = KEM.decapsulate(kemCiphertext, recipientKem.secretKey);
+    const openKey = hybridKey(x25519Secret, kemSecret, kemCiphertext, recipientKem.publicKey, `${info}-v2-hybrid`);
+    const plaintext = new ChaCha20Poly1305(openKey).open(nonce, ciphertext);
+
+    x25519Secret.fill(0);
+    kemSecret.fill(0);
+    openKey.fill(0);
+
+    if (!plaintext) {
+      throw new Error('Hybrid unwrap failed - authentication invalid');
+    }
     return plaintext;
   }
 }

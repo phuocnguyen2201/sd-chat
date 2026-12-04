@@ -17,7 +17,7 @@
   "jest": {
     "preset": "jest-expo",
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|expo-.*|@expo(nent)?/.*|@stablelib|nativewind|react-native-css-interop|@gluestack-ui/.*|@legendapp/.*|lucide-react-native)/)"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|expo-.*|@expo(nent)?/.*|@stablelib|@noble|nativewind|react-native-css-interop|@gluestack-ui/.*|@legendapp/.*|lucide-react-native)/)"
     ]
   },
   "dependencies": {
@@ -28,6 +28,7 @@
     "@gorhom/bottom-sheet": "^5.0.0-alpha.11",
     "@legendapp/motion": "^2.4.0",
     "@noble/hashes": "^1.8.0",
+    "@noble/post-quantum": "0.7.1",
     "@react-aria/utils": "^3.29.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-navigation/native": "^7.1.6",
@@ -36,9 +37,7 @@
     "@stablelib/random": "^2.0.1",
     "@supabase/auth-js": "^2.81.1",
     "@supabase/supabase-js": "^2.81.1",
-    "aes-js": "^3.1.2",
     "babel-plugin-module-resolver": "^5.0.2",
-    "crypto-js": "^4.2.0",
     "dom-helpers": "^5.2.1",
     "expo": "~56.0.11",
     "expo-camera": "~56.0.8",
@@ -55,7 +54,6 @@
     "expo-local-authentication": "~56.0.5",
     "expo-network": "~56.0.5",
     "expo-notifications": "~56.0.17",
-    "expo-random": "^14.0.1",
     "expo-router": "~56.2.10",
     "expo-secure-store": "~56.0.4",
     "expo-sharing": "~56.0.26",

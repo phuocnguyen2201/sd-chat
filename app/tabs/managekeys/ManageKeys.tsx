@@ -11,6 +11,7 @@ import { buildKeySyncPayload } from '@/utility/securedMessage/KeySyncPayload';
 import { DevicePairing } from '@/utility/securedMessage/DevicePairing';
 import { LocalKeyTransfer } from '@/utility/securedMessage/LocalKeyTransfer';
 import { LocalPairingCode } from '@/utility/securedMessage/LocalPairingCode';
+import { DeviceIdentity } from '@/utility/securedMessage/DeviceIdentity';
 import { hasVaultBackup } from '@/utility/securedMessage/VaultBackup';
 import { CRYPTO_BENCH_ENABLED } from './CryptoBench';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
@@ -115,14 +116,21 @@ export default function ManageKeys() {
 
             const status = await LocalPairingCode.status();
             const peerKey = status.active ? status.requesterEphemeralPublicKey : null;
+            const peerKemKey = status.active ? status.requesterEphemeralKemPublicKey : null;
             const peerProof = status.active ? status.requesterKeyProof : null;
             if (!status.active || status.status !== 'verified' || !peerKey || !peerProof) {
                 Alert.alert('Start again', 'The other device has not entered the pairing code, or it has expired.');
                 setPhase('idle');
                 return;
             }
+            // X25519-only (v1) pairing is refused: an outdated device, or a downgrade attempt.
+            if (!peerKemKey) {
+                Alert.alert('Update needed', 'The other device runs an older version of SD Chat. Update it, then pair again.');
+                setPhase('idle');
+                return;
+            }
 
-            if (!LocalKeyTransfer.verifyKeyProof(user.id, code, peerKey, peerProof)) {
+            if (!LocalKeyTransfer.verifyKeyProof(user.id, code, peerKey, peerKemKey, peerProof)) {
                 Alert.alert('Pairing failed', 'The other device could not be verified with this code. Nothing was shared. Start again.');
                 setPhase('idle');
                 return;
@@ -135,7 +143,8 @@ export default function ManageKeys() {
                 return;
             }
 
-            const qr = JSON.stringify(await DevicePairing.sealForPeer(peerKey, keyPayload));
+            const sealed = await DevicePairing.sealForPeer(peerKey, peerKemKey, keyPayload);
+            const qr = JSON.stringify(sealed.qr);
             if (qr.length > MAX_QR_CHARS) {
                 Alert.alert(
                     'Too many keys for one code',
@@ -145,8 +154,11 @@ export default function ManageKeys() {
                 return;
             }
 
+            // The KEM ciphertext is too big for the QR: the new device reads it from the code row.
+            await LocalPairingCode.putKemCiphertext(await DeviceIdentity.registerCurrentDevice(user.id), sealed.kemCiphertext);
+
             setSealedQr(qr);
-            setPairingCheck(LocalKeyTransfer.pairingCheck(peerKey));
+            setPairingCheck(LocalKeyTransfer.pairingCheck(peerKey, peerKemKey));
             setTimeLeft(QR_TTL_SECONDS);
             setPhase('show_sealed');
         } catch {

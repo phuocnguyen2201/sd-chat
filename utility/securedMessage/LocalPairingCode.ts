@@ -19,9 +19,13 @@ export type LocalCodeStatus =
           lockedUntil: string | null;
           attempts: number;
           verifiedByDeviceName: string | null;
-          /** Set once verified: the new device's one-time public key and its code-bound HMAC (base64). */
+          /** Set once verified: the new device's one-time public keys and their code-bound HMAC (base64). */
           requesterEphemeralPublicKey: string | null;
+          /** ML-KEM-1024 half; null from an app version without it. */
+          requesterEphemeralKemPublicKey: string | null;
           requesterKeyProof: string | null;
+          /** Set once the old device sealed the QR: the KEM ciphertext the QR has no room for. */
+          kemCiphertext: string | null;
       };
 
 export type LocalCodeVerifyResult =
@@ -50,9 +54,25 @@ export const LocalPairingCode = {
         deviceRowId: string,
         code: string,
         ephemeralPublicKey: string,
+        kemPublicKey: string,
         keyProof: string
     ): Promise<LocalCodeVerifyResult> {
-        return invokeDevicePairing('local-code-verify', { deviceId: deviceRowId, code, ephemeralPublicKey, keyProof });
+        return invokeDevicePairing('local-code-verify', {
+            deviceId: deviceRowId,
+            code,
+            ephemeralPublicKey,
+            kemPublicKey,
+            keyProof,
+        });
+    },
+
+    /**
+     * OLD DEVICE: store the KEM ciphertext of the sealed key QR on the
+     * verified code, for the new device to read with status(). Public data:
+     * it is bound into the seal, so a swapped one only makes the QR fail.
+     */
+    async putKemCiphertext(deviceRowId: string, kemCiphertext: string): Promise<void> {
+        await invokeDevicePairing('local-code-kem', { deviceId: deviceRowId, kemCiphertext });
     },
 
     /** OLD DEVICE: Cancel button - invalidate the code immediately. */

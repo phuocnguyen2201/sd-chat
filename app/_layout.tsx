@@ -1,3 +1,4 @@
+import 'react-native-get-random-values'; // first: crypto.getRandomValues for @noble/post-quantum
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import '@/global.css';
 import {

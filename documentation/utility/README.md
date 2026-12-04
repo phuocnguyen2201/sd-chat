@@ -24,7 +24,8 @@ utility/
 │   ├── RemoteDevicePairing.ts       # Server-relayed device-pairing client (device-pairing Edge Function)
 │   ├── DeviceIdentity.ts            # Stable per-install device id + `devices` row registration
 │   ├── ConversationKeyResolver.ts   # Finds or unwraps a conversation's key, with fallback candidates
-│   ├── PeerKeyPins.ts               # Trust-on-first-use pins for peers' identity and signing keys
+│   ├── PeerKeyPins.ts               # Trust-on-first-use pins for peers' identity, signing and PQ keys
+│   ├── PqKeys.ts                    # ML-KEM-1024 / ML-DSA-87 derivation, sizes, hybrid combiner
 │   ├── MessageSigning.ts            # Per-sender Ed25519 message signatures (security #8c)
 │   ├── SenderSigningKeys.ts         # Publishes this user's signing key, looks up and pins senders' keys
 │   └── VaultBackup.ts               # Passphrase-sealed identity-key backup and recovery (the vault)
@@ -191,12 +192,21 @@ Combined data fetching:
   - Uses ECDH to derive shared secret
   - Uses HKDF for key derivation
   - Returns conversation key
+- `wrapConversationKeyV2(conversationKey, recipientPublicKey, recipientKemPublicKey, userId)` / `unwrapConversationKeyV2(wrappedKey, nonce, kemCiphertext, otherPartyPublicKey, userId)`: the hybrid (v2) wrap. X25519 as in v1, plus an ML-KEM-1024 encapsulation to the recipient's KEM key, combined by `PqKeys.hybridKey` (HKDF-SHA512 over `ss_x || ss_k || ct || kem_pk`, info `conversation-key-wrap-v2-hybrid`). A v2 row never opens on the v1 path. Callers go through `wrapConversationKeyFor` (ConversationKeyResolver.ts), which picks the version.
+- `ownKemKeyPair(userId)` / `ownPqSigningKeyPair(userId)`: the ML-KEM-1024 and ML-DSA-87 pairs derived from the identity key (see `PqKeys.ts`), cached per user and re-derived when the identity key changes.
 
 #### Ephemeral pairing (device-to-device key sync)
 Added for the QR and server-relayed device-pairing flows — a lower-level, transport-agnostic building block distinct from `wrapConversationKey`'s use of the account's long-lived identity key:
 - `generateEphemeralKeyPair()`: generates a throwaway X25519 key pair that only ever lives in memory (never written to secure storage)
 - `ecdhSeal(plaintext, recipientPublicKey, senderSecretKey, info)`: ECDH → HKDF-SHA512 (domain-separated by `info`) → ChaCha20-Poly1305; returns `{ ciphertext, nonce }`
 - `ecdhOpen(ciphertext, nonce, senderPublicKey, recipientSecretKey, info)`: inverse of `ecdhSeal`; throws if the keys/`info` don't match or the AEAD tag fails to verify
+- `generateEphemeralKemKeyPair()`: a throwaway ML-KEM-1024 pair, memory only
+- `hybridSeal(plaintext, recipientPublicKey, recipientKemPublicKey, senderSecretKey, info)` / `hybridOpen(ciphertext, nonce, kemCiphertext, senderPublicKey, recipientSecretKey, recipientKem, info)`: the hybrid versions used by both pairing flows, derived with `<info>-v2-hybrid`. Returns / takes the KEM ciphertext next to `{ ciphertext, nonce }`.
+
+### `securedMessage/PqKeys.ts`
+**Purpose**: The post-quantum half of every public-key operation (see `documentation/pqc-remediation.md`). Algorithms and sizes live here in one place: `KEM` = ML-KEM-1024 (public key and ciphertext 1568 bytes), `DSA` = ML-DSA-87 (public key 2592, signature 4627), from `@noble/post-quantum`.
+- `deriveKemKeyPair(identitySecret)` / `deriveDsaKeyPair(identitySecret)`: deterministic, from the 32-byte X25519 identity secret via HKDF-SHA512 (`sd-chat/kem-mlkem1024/v1`, 64-byte seed; `sd-chat/signing-mldsa87/v1`, 32-byte seed). Nothing new is stored: pairing, the key QR and vault backup already carry the identity secret.
+- `hybridKey(ss_x, ss_k, ct, kem_pk, info)`: the combiner. Secure if either X25519 or ML-KEM is.
 
 #### Utilities
 - `bytesToBase64()`: Converts Uint8Array to base64 string
@@ -245,11 +255,11 @@ Added for the QR and server-relayed device-pairing flows — a lower-level, tran
 **Purpose**: Crypto and in-memory state for the sealed local key-sync QR (used again since 2026-09-28, security #4). The new device's one-time key pair lives only in module memory. It's never persisted or passed through navigation, and it's wiped after one use, on cancel, and when `ScanningKeys` unmounts.
 
 **Export**: `DevicePairing` object
-- `startPairing(userId)`: generates the one-time X25519 key pair (called by `EnterPairingCode`). The returned `pair_init` payload is no longer shown as a QR; only its public key is used.
-- `publicKey()`: base64 public half of the pending key pair, or null.
-- `sealForPeer(peerPublicKeyBase64, payload)`: the old device (`ManageKeys`) seals a `KeyObject` to that key with a fresh sender key pair and returns the `pair_data` QR payload.
-- `openFromPeer(data)`: the new device (`ScanningKeys`) opens `pair_data` with the held secret. It rejects expired or undecryptable payloads, and resets after success.
-- `reset()` / `isPairing()`: wipe or query the in-memory key pair.
+- `startPairing(userId)`: generates the one-time X25519 and ML-KEM-1024 key pairs (called by `EnterPairingCode`). The returned `pair_init` payload is no longer shown as a QR; only its public key is used.
+- `publicKey()` / `kemPublicKey()`: base64 public halves of the pending key pairs, or null.
+- `sealForPeer(peerPublicKey, peerKemPublicKey, payload)`: the old device (`ManageKeys`) seals a `KeyObject` hybrid (`hybridSeal`) and returns `{ qr, kemCiphertext }`. `qr` is the `pair_data` payload (`v: 2`). The 2 KB KEM ciphertext doesn't fit the 2900-character QR, so `ManageKeys` stores it on the pairing code row (`LocalPairingCode.putKemCiphertext`).
+- `openFromPeer(data, kemCiphertext)`: the new device (`ScanningKeys`) opens `pair_data` with the KEM ciphertext from `LocalPairingCode.status()`. It rejects expired or undecryptable payloads, and resets after success. A QR without `v: 2` or without a KEM ciphertext throws `PairingVersionError` (outdated sender, or a downgrade attempt).
+- `reset()` / `isPairing()`: wipe or query the in-memory key pairs.
 
 Also exports the `isPairInitPayload()` / `isPairDataPayload()` type guards.
 
@@ -257,8 +267,8 @@ Also exports the `isPairInitPayload()` / `isPairDataPayload()` type guards.
 **Purpose**: Glue for the sealed local QR (added 2026-09-28). Binds the new device's one-time public key to the pairing code, so the server can't hand the old device a different key without knowing the code.
 
 **Export**: `LocalKeyTransfer` object, and `isLegacyPlaintextPayload()`
-- `computeKeyProof(userId, code, ephemeralPublicKey)` (new device) / `verifyKeyProof(...)` (old device, constant-time): `HMAC-SHA256(key = "sd-chat-pairing-proof-v1|userId|code", msg = publicKey)` via `@noble/hashes`.
-- `pairingCheck(ephemeralPublicKey)`: 4 uppercase hex characters of SHA-256 of the key, shown on both screens.
+- `computeKeyProof(userId, code, ephemeralPublicKey, kemPublicKey)` (new device) / `verifyKeyProof(...)` (old device, constant-time): `HMAC-SHA256(key = "sd-chat-pairing-proof-v2|userId|code", msg = X25519 key || ML-KEM key)` via `@noble/hashes`.
+- `pairingCheck(ephemeralPublicKey, kemPublicKey)`: 4 uppercase hex characters of SHA-256 of both keys, shown on both screens.
 - `setIssuedCode` / `takeIssuedCode` (read once) / `clearIssuedCode`: the code the old device is displaying, kept in memory for `ManageKeys`.
 - `isLegacyPlaintextPayload(value)`: recognizes a pre-2026-09-28 plaintext `KeyObject` QR so `ScanningKeys` can refuse it with an "update the other device" message.
 
@@ -275,8 +285,9 @@ Unit tests: `utility/securedMessage/__tests__/LocalKeyTransfer.test.ts`. The pro
 **Export**: `LocalPairingCode` object, calling the `local-code-*` device-pairing Edge Function actions via `invokeDevicePairing`:
 - `create(deviceRowId)` — old device: request a fresh 4-digit code
 - `status()` — either device: poll the account's current code state
-- `verify(deviceRowId, code, ephemeralPublicKey, keyProof)` — new device: submit the digits with the one-time public key and proof; returns `verified`, or `locked` with `retryAfterSeconds`, or `attemptsRemaining`
-- `status()` also returns `requesterEphemeralPublicKey` / `requesterKeyProof` once the code is verified
+- `verify(deviceRowId, code, ephemeralPublicKey, kemPublicKey, keyProof)` — new device: submit the digits with the one-time public keys and proof; returns `verified`, or `locked` with `retryAfterSeconds`, or `attemptsRemaining`
+- `status()` also returns `requesterEphemeralPublicKey` / `requesterEphemeralKemPublicKey` / `requesterKeyProof` once the code is verified, and `kemCiphertext` once the old device sealed the QR
+- `putKemCiphertext(deviceRowId, kemCiphertext)` — old device: leave the sealed QR's KEM ciphertext on its verified code (`local-code-kem`, which also gives the new device a fresh 3-minute window)
 - `cancel(deviceRowId)` — old device: invalidate the code immediately
 
 ### `securedMessage/RemoteDevicePairing.ts`
@@ -291,6 +302,8 @@ Unit tests: `utility/securedMessage/__tests__/LocalKeyTransfer.test.ts`. The pro
 - `cancel(deviceRowId, requestId)` / `reset()`
 
 The ephemeral secret key generated by `createRequest` lives only in this module's memory for the duration of one attempt.
+
+Hybrid since PQC step D: `createRequest` also makes a one-time ML-KEM-1024 key and sends it with the X25519 key. The commitment is `H("sd-chat-remote-pairing-commit-v2" || K || SHA-256(KEM key) || Nn)` and the 6-digit check covers the KEM key too, so a server can't swap or grind it. `approve` seals with `hybridSeal` and uploads the KEM ciphertext; `fetchAndUnwrap` opens with `hybridOpen`. `challenge` throws `RemotePairingVersionError` for a request without a KEM key, and `fetchAndUnwrap` refuses a sealed key without a KEM ciphertext.
 
 ### `securedMessage/DeviceIdentity.ts`
 **Purpose**: Stable per-install device identity used by the remote pairing flow and the `devices` bookkeeping table.
@@ -310,6 +323,10 @@ The `absent` / `failed` distinction is load-bearing: minting a fresh conversatio
 
 This is also what brings conversations back after a vault recovery, since the vault blob holds only the identity key.
 
+**Wrap versions** (PQC step C): the row is read by `wrap_version`. `1` (or no column yet) goes to `unwrapConversationKey`, legacy-KDF fallback included; `2` goes to `unwrapConversationKeyV2` with the row's `kem_ciphertext`.
+
+`wrapConversationKeyFor(conversationKey, userId, recipientId, recipientPublicKey, publishedKemKey?)` → `{ wrappedKey, nonce, kemCiphertext }` is how every row gets written (Chat.tsx group and DM creation, and `backfillMissingWrappedKeys`). It wraps v2 when the recipient has a KEM key (their own derived key for the user's own row; for a peer, `profiles.kem_public_key`, pinned on first use), and v1 with a warning otherwise. Once a peer's KEM key is pinned, a missing or different one throws rather than quietly falling back to v1. Pass the result's `kemCiphertext` to `storeConversationKey` / `fillMissingConversationKey`, which set `wrap_version` from it.
+
 ### `securedMessage/MessageSigning.ts`
 **Purpose**: Prove who sent a message (security #8c). Every member holds the same conversation key, so only the sender's own signature shows which member wrote a row.
 
@@ -319,19 +336,23 @@ This is also what brings conversations back after a vault recovery, since the va
 
 **Exports**:
 - `buildSignedMessageRow({ conversationId, senderId, messageType, envelope, id? })`: the columns for an insert or edit, with a new UUID unless `id` is given. Throws without an identity key.
-- `classifySignature(message, senderKey, requiredAfter?)` → `'verified' | 'unsigned' | 'invalid'`. A signed message with no key to check against is `invalid`. An unsigned one is `unsigned`, unless `SIGNATURES_REQUIRED_AFTER` is set and the message was created at or after it.
+- `classifySignature(message, senderKey, requiredAfter?, pq?)` → `'verified' | 'unsigned' | 'invalid'`. A signed message with no key to check against is `invalid`. An unsigned one is `unsigned`, unless `SIGNATURES_REQUIRED_AFTER` is set and the message was created at or after it. With `pq` (the sender's ML-DSA-87 key and when this device pinned it), a `pq_signature` must also verify, and a message created after the pin without one is `invalid`. Older messages, and senders with no PQ key, are checked with Ed25519 alone.
 - `classifySignatureCached(...)`: the same, cached for as long as the app runs (up to 2000 results).
-- `ownSigningKeyPair(userId)` / `ownSigningPublicKey(userId)`, `deriveSigningKeyPair(secret)`, `signingBytes`, `signFields`, `verifyFields`.
+- `ownSigningKeyPair(userId)` / `ownSigningPublicKey(userId)` / `ownPqSigningPublicKey(userId)`, `deriveSigningKeyPair(secret)`, `signingBytes`, `signFields`, `verifyFields`, `signFieldsPq`, `verifyFieldsPq`.
+
+**Hybrid** (PQC step E): `buildSignedMessageRow` also fills `pq_signature`, ML-DSA-87 over `"sdchat-msg-v2-mldsa87" || signingBytes(fields)`. About 6.2 KB base64 per row; it stays in the row and never goes in a push.
 - `SIGNATURES_REQUIRED_AFTER`: `null` for now. Set it to an ISO date once most users send signed messages.
 
 ### `securedMessage/SenderSigningKeys.ts`
 **Purpose**: Where signing keys come from.
-- `publishOwnSigningKey(userId, published)`: writes `profiles.signing_public_key` if it's missing or stale. Called from the tabs layout once the identity key is verified.
-- `resolveSenderKeys(localUserId, senderIds)` → `Map<id, { key, changedTo? }>`: your own id gets this device's key. A peer's published key is pinned on first use (`PeerKeyPins.checkPeerSigningKey`). A different published key is returned as `changedTo` while `key` stays the pin. Offline, it falls back to the pins.
+- `publishOwnPublicKeys(userId, profile)`: writes `profiles.signing_public_key`, `kem_public_key` and `pq_signing_public_key` when missing or stale. Called from the tabs layout once the identity key is verified.
+- `resolveSenderKeys(localUserId, senderIds)` → `Map<id, { key, changedTo?, pq? }>`: your own id gets this device's keys. A peer's published key is pinned on first use (`PeerKeyPins.checkPeerSigningKey`). A different published key is returned as `changedTo` while `key` stays the pin. Offline, it falls back to the pins. `pq` is the peer's ML-DSA-87 key and its pin time; a PQ key that differs from its pin comes back as `key: ''`, so later messages fail rather than drop to Ed25519 alone.
+
+PQ keys are 2-3.5 KB, over SecureStore's 2048-byte value limit, so `PeerKeyPins.checkPeerPqKey` / `getPeerPqPin` keep only a SHA-256 of the key and the time it was first seen. Trusting a changed X25519 key clears the KEM pin, and trusting a changed Ed25519 key clears the ML-DSA pin, since each PQ key is derived from the same identity secret.
 
 ### `push-notification/MessageNotification.ts`
 **Purpose**: Show Android message notifications with the decrypted text, without any network call.
-- `senderVerifies(userId, push)`: checks the push's signature against the pinned key (your own key for your own messages). For a sender never seen before, it pins the `signing_public_key` the push carries. A changed key is never trusted here. If the check fails, the notification says "New message".
+- `senderVerifies(userId, push)`: checks the push's signature against the pinned key (your own key for your own messages). For a sender never seen before, it pins the `signing_public_key` the push carries. A changed key is never trusted here. If the check fails, the notification says "New message". The ML-DSA signature can't fit a 4 KB push, so previews are checked with Ed25519 only (`shortcut:` comment in the code); the chat screen checks both.
 
 ### `securedMessage/VaultBackup.ts`
 **Purpose**: The "doomsday vault" — a second recovery path for the identity private key, for when no device is left to pair with. Zero-knowledge: the key is sealed on-device and the vault only ever receives ciphertext.
@@ -468,6 +489,9 @@ const image = await handleDeviceFilePath.pickImageFromAlbumOrGallery();
 - `@stablelib/chacha20poly1305`: ChaCha20-Poly1305 encryption
 - `tweetnacl`: X25519 (`nacl.box`) key pairs and ECDH — **not Ed25519**, despite how often it gets described that way. The identity key is a 32-byte `nacl.box` secret key; assuming otherwise is what made the first draft of `VaultBackup.ts` restore a key to a Secure Store slot nothing reads.
 - `@noble/hashes`: scrypt, for stretching the vault recovery passphrase (pure JS — no native module, so no dev-client rebuild)
+- `@noble/post-quantum` (pinned 0.7.1): ML-KEM-1024 and ML-DSA-87. Pure TS, ESM-only (Jest transforms `@noble`). Import by sub-path (`@noble/post-quantum/ml-kem.js`) only.
+- `react-native-get-random-values`: imported first in `app/_layout.tsx` so `crypto.getRandomValues` exists for `@noble/post-quantum`.
+- Removed 2026-12-04: `aes-js`, `crypto-js`, `expo-random` (nothing imported them).
 
 ### Media
 - `expo-image-picker`: Image selection
@@ -486,7 +510,8 @@ const image = await handleDeviceFilePath.pickImageFromAlbumOrGallery();
 4. **Key Derivation**: Uses HKDF for key derivation from shared secrets
 5. **Nonce Management**: Unique nonces for each encryption operation
 6. **Ephemeral Pairing Keys**: Device-pairing key pairs (`generateEphemeralKeyPair`) exist only in memory, are never written to secure storage, and are wiped (`.fill(0)`) as soon as a handshake completes, fails, or is cancelled
-7. **Sender Signatures**: every message row carries the sender's Ed25519 signature (`MessageSigning.ts`), checked against a key pinned on first use. This proves which member wrote a message even though all members share the conversation key.
+7. **Sender Signatures**: every message row carries the sender's Ed25519 signature (`MessageSigning.ts`), checked against a key pinned on first use. This proves which member wrote a message even though all members share the conversation key. Since PQC step E it also carries an ML-DSA-87 signature, and both must verify for a sender with a pinned PQ key.
+10. **Post-quantum hybrid**: every public-key operation is X25519 + ML-KEM-1024 or Ed25519 + ML-DSA-87, and holds if either half does (`documentation/pqc-remediation.md`). Symmetric parts (ChaCha20-Poly1305, scrypt, HMAC) are unchanged. Conversations whose key was first distributed X25519-only (v1) stay exposed to a recording of those rows until the conversation key is rotated, which is not built yet.
 8. **Vault Backups**: the identity key is sealed on-device with a scrypt-derived key before it is uploaded; the vault stores ciphertext and never sees the passphrase or the key. The account id is bound in as AEAD associated data, so a blob cannot be opened under a different account. A forgotten passphrase is unrecoverable by design.
 9. **Service Role Key — KNOWN ISSUE, not yet fixed**: `connection.ts` currently exports `supabaseAdmin` built from `EXPO_PUBLIC_SUPABASE_SERVICE_KEY`. Because Expo inlines any `EXPO_PUBLIC_*` variable into the client bundle, the service-role key (which bypasses RLS) ships inside the compiled app and is extractable from it. It's actively used client-side for account/message deletion (`utility/messages.ts`) and `auth.admin.deleteUser()`. This needs to move into server-side Edge Functions and the key needs rotating; deliberately left untouched during the device-pairing work below so it doesn't get committed together with unrelated changes.
 

@@ -2,7 +2,13 @@ import { ChaCha20Poly1305 } from '@stablelib/chacha20poly1305';
 import { scryptAsync } from '@noble/hashes/scrypt';
 import * as nacl from 'tweetnacl';
 import { MessageEncryption } from '@/utility/securedMessage/secured';
-import { buildSignedMessageRow, classifySignature, ownSigningPublicKey } from '@/utility/securedMessage/MessageSigning';
+import {
+    buildSignedMessageRow,
+    classifySignature,
+    ownPqSigningPublicKey,
+    ownSigningPublicKey,
+} from '@/utility/securedMessage/MessageSigning';
+import { deriveDsaKeyPair, deriveKemKeyPair } from '@/utility/securedMessage/PqKeys';
 
 /*
   Crypto timing cases, shared by the Jest bench (Node numbers, for spotting
@@ -87,6 +93,12 @@ export async function buildCryptoCases(): Promise<{ cases: BenchCase[]; cleanup:
         });
     const signedRow = signRow();
     const signingKey = ownSigningPublicKey(BENCH_USER_ID);
+    const pqSigningKey = { key: ownPqSigningPublicKey(BENCH_USER_ID)!, since: null };
+
+    // Hybrid (v2) wrap to ourselves: the bench user's derived KEM key.
+    const selfKem = MessageEncryption.ownKemKeyPair(BENCH_USER_ID)!;
+    const wrappedV2 = await MessageEncryption.wrapConversationKeyV2(conversationKey, self.publicKey, selfKem.publicKey, BENCH_USER_ID);
+    const peerKem = MessageEncryption.generateEphemeralKemKeyPair();
 
     // A row wrapped before the HKDF fix, so unwrap has to take the fallback path.
     const legacyNonce = nacl.randomBytes(12);
@@ -99,6 +111,7 @@ export async function buildCryptoCases(): Promise<{ cases: BenchCase[]; cleanup:
 
     const pairingPayload = filledBytes(2900); // roughly the sealed QR's size cap
     const sealedPairing = await MessageEncryption.ecdhSeal(pairingPayload, peer.publicKey, self.secretKey, PAIRING_INFO);
+    const sealedPairingV2 = await MessageEncryption.hybridSeal(pairingPayload, peer.publicKey, peerKem.publicKey, self.secretKey, PAIRING_INFO);
 
     const scryptSalt = filledBytes(16);
 
@@ -106,8 +119,15 @@ export async function buildCryptoCases(): Promise<{ cases: BenchCase[]; cleanup:
         { name: 'encryptMessage (short)', iterations: 500, fn: () => MessageEncryption.encryptMessage(shortText, conversationKey) },
         { name: 'encryptMessage (4 KB)', iterations: 200, fn: () => MessageEncryption.encryptMessage(longText, conversationKey) },
         { name: 'decryptMessage (short)', iterations: 500, fn: () => MessageEncryption.decryptMessage(shortEnvelope, conversationKey) },
-        { name: 'signMessage (Ed25519)', iterations: 100, fn: signRow },
+        { name: 'signMessage (Ed25519 + ML-DSA-87)', iterations: 50, fn: signRow },
         { name: 'verifyMessageSignature (Ed25519)', iterations: 100, fn: () => classifySignature(signedRow, signingKey) },
+        {
+            name: 'verifyMessageSignature (Ed25519 + ML-DSA-87)',
+            iterations: 50,
+            fn: () => classifySignature(signedRow, signingKey, null, pqSigningKey),
+        },
+        { name: 'ML-KEM-1024 keygen (derive)', iterations: 50, fn: () => deriveKemKeyPair(self.secretKey) },
+        { name: 'ML-DSA-87 keygen (derive)', iterations: 20, fn: () => deriveDsaKeyPair(self.secretKey) },
         ...attachments.flatMap((a) => [
             { name: `encryptAttachment (${a.label})`, iterations: a.iterations, fn: () => MessageEncryption.encryptAttachment(a.bytes) },
             {
@@ -132,6 +152,19 @@ export async function buildCryptoCases(): Promise<{ cases: BenchCase[]; cleanup:
             fn: () => MessageEncryption.unwrapConversationKey(legacyWrapped, legacyNonce, self.publicKey, BENCH_USER_ID),
         },
         {
+            name: 'wrapConversationKeyV2 (hybrid)',
+            iterations: 100,
+            fn: () => MessageEncryption.wrapConversationKeyV2(conversationKey, peer.publicKey, peerKem.publicKey, BENCH_USER_ID),
+        },
+        {
+            name: 'unwrapConversationKeyV2 (hybrid)',
+            iterations: 100,
+            fn: () =>
+                MessageEncryption.unwrapConversationKeyV2(
+                    wrappedV2.wrappedKey, wrappedV2.nonce, wrappedV2.kemCiphertext, self.publicKey, BENCH_USER_ID
+                ),
+        },
+        {
             name: 'ecdhSeal (2.9 KB pairing QR)',
             iterations: 100,
             fn: () => MessageEncryption.ecdhSeal(pairingPayload, peer.publicKey, self.secretKey, PAIRING_INFO),
@@ -141,6 +174,20 @@ export async function buildCryptoCases(): Promise<{ cases: BenchCase[]; cleanup:
             iterations: 100,
             fn: () =>
                 MessageEncryption.ecdhOpen(sealedPairing.ciphertext, sealedPairing.nonce, self.publicKey, peer.secretKey, PAIRING_INFO),
+        },
+        {
+            name: 'hybridSeal (2.9 KB pairing)',
+            iterations: 100,
+            fn: () => MessageEncryption.hybridSeal(pairingPayload, peer.publicKey, peerKem.publicKey, self.secretKey, PAIRING_INFO),
+        },
+        {
+            name: 'hybridOpen (2.9 KB pairing)',
+            iterations: 100,
+            fn: () =>
+                MessageEncryption.hybridOpen(
+                    sealedPairingV2.ciphertext, sealedPairingV2.nonce, sealedPairingV2.kemCiphertext,
+                    self.publicKey, peer.secretKey, peerKem, PAIRING_INFO
+                ),
         },
         {
             name: 'vault scrypt (N=2^15, r=8)',

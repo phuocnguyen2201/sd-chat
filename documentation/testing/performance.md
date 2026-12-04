@@ -52,6 +52,26 @@ The wrap/unwrap cases store a throwaway identity key under the user id `crypto-b
 | Vault scrypt (N=2^15, r=8) | 149 | 160 |
 | signMessage / verifyMessageSignature (Ed25519, added 2026-11-24) | 36.0 / 71.7 | 39.8 / 76.5 |
 
+### Post-quantum hybrid (Node 24, Windows, Jest, 2026-12-04)
+
+Same machine for every row, so compare within this table only.
+
+| Case | mean ms | p95 ms |
+|---|---|---|
+| wrapConversationKey (v1) / wrapConversationKeyV2 | 13.7 / 15.2 | 19.6 / 19.3 |
+| unwrapConversationKey (v1) / unwrapConversationKeyV2 | 12.6 / 15.4 | 17.8 / 20.4 |
+| ecdhSeal / hybridSeal (2.9 KB) | 14.1 / 15.2 | 21.6 / 21.0 |
+| ecdhOpen / hybridOpen (2.9 KB) | 14.4 / 15.2 | 22.8 / 20.3 |
+| ML-KEM-1024 keygen (derive) | 1.5 | 2.9 |
+| ML-DSA-87 keygen (derive) | 3.8 | 4.8 |
+| signMessage (Ed25519 + ML-DSA-87) | 46.7 | 73.4 |
+| verifyMessageSignature: Ed25519 / Ed25519 + ML-DSA-87 | 50.2 / 53.9 | 66.3 / 63.1 |
+
+- ML-KEM adds about 1.5-3 ms to a wrap, unwrap, seal or open. X25519 (tweetnacl) is still most of the cost.
+- ML-DSA-87 verify adds about 4 ms to the Ed25519 check; signing adds about 10 ms and varies (it retries internally).
+- Both PQ key pairs are derived once per identity key and cached.
+- **On a phone (not measured, Hermes is often 5-10x slower than Node):** signing a message may take 50-100+ ms and the hybrid check 30-60 ms more than Ed25519 alone. Both were already over 50 ms with Ed25519 alone on these numbers. Run CryptoBench on a mid-range phone before shipping. If it's too slow, switch Ed25519 to `@noble/curves` (about 2x faster) first.
+
 Phone numbers: not recorded yet. Expect Hermes to be several times slower than Node.
 
 What stands out:

@@ -12,8 +12,32 @@ Latest status for every finding. The dated entries below keep their status as of
 | 🟡 Live, not checked on a device (15) | #4, #5, #7, #8a, #8b, #8c, #12, #13, #18, #20, #22, #23, #25, #26, #31 |
 | 🟡 Needs a dashboard setting (2) | #14 (leaked-password protection is off), #21 (turn on Secure password change; also run the Maestro flows) |
 | 🔴 Open (1) | #28 (Info, `npm audit`: build tooling only) |
+| 🟡 Code done, not applied or shipped (1) | #32 post-quantum hybrid (2026-12-04, branch `security/pqc-hybrid`) |
 
 Other follow-ups: #8c set `SIGNATURES_REQUIRED_AFTER` once most users are on the new build; #23 the remote pairing screens (S4.3.2, S4.3.3) must use the new `challenge`/`reveal`/`approve` API; #25 confirm `allowBackup="false"` in a built APK.
+
+## 2026-12-04 — #32 post-quantum hybrid for every public-key operation (code + tests, not applied, deployed or shipped)
+
+**Finding (#32, Medium, harvest-now-decrypt-later).** Every public-key step was classical only: X25519 conversation-key wraps on `conversation_participants`, X25519 pairing seals (which carry the identity key), Ed25519 message signatures. Anyone recording the rows or pairing traffic today can decrypt them once a quantum computer can break X25519. Signatures are not a recording risk (forging needs the computer at send time), but they were hardened at the same time. The work followed `documentation/pqc-remediation.md`.
+
+**Fix: hybrid, not replace.** ML-KEM-1024 next to X25519, and ML-DSA-87 next to Ed25519 (`@noble/post-quantum` 0.7.1). Each holds if either half holds. Symmetric parts (ChaCha20-Poly1305, scrypt, HMAC) are unchanged.
+- **Keys** (`PqKeys.ts`): both PQ pairs are derived from the X25519 identity secret with HKDF, so pairing, the QR and vault backup need no change. Published in `profiles.kem_public_key` / `pq_signing_public_key`. Peers' PQ keys are pinned on first use **by SHA-256**, because SecureStore values cap at 2048 bytes and the keys are 2-3.5 KB base64.
+- **Conversation keys** (`wrapConversationKeyV2`, `wrapConversationKeyFor`): HKDF over `ss_x || ss_k || ct || kem_pk`. Rows record `wrap_version` and `kem_ciphertext`; readers go by version. Writes are v2 whenever the recipient has a KEM key. Once a peer's KEM key is pinned, a missing or changed one throws instead of falling back to v1. Group and DM creation now wrap every row before storing anything.
+- **Pairing** (`hybridSeal` / `hybridOpen`): the new device adds a one-time ML-KEM key. Local QR: the key proof (HMAC, now `-v2`) and the 4-hex on-screen check cover both keys, and the 2 KB KEM ciphertext goes through the code row (`local-code-kem`) because the QR is capped at 2900 characters. Remote: the commitment and the 6-digit check cover SHA-256 of the KEM key, so a server can't swap it or grind one after seeing Na. **Downgrade:** the app refuses X25519-only pairing in both directions (`PairingVersionError`, `RemotePairingVersionError`, missing `kemCiphertext`). The server accepts both during rollout, since only the devices can tell a downgrade.
+- **Signatures**: `messages.pq_signature` (ML-DSA-87 over `"sdchat-msg-v2-mldsa87" || signingBytes`). For a sender with a pinned PQ key, both signatures must verify, and a message created after this device pinned the key without a PQ signature is `invalid`. Older messages stay Ed25519-only, so history doesn't turn red.
+
+**Bug caught by the new pgTAP test:** the first `wrap_version` CHECK let `(2, null)` through (`char_length(null) = 2092` is null, and a CHECK only rejects false). Fixed with `kem_ciphertext is not null`.
+
+**Not fixed / residual:**
+- **No key rotation yet.** Conversations have one key and messages don't record which key encrypted them, so there is nothing to rotate to. A conversation whose key was first sent X25519-only (every conversation today) stays exposed to anyone who recorded those v1 rows, even after its rows are re-wrapped v2. Only conversations created after both sides have PQ keys are protected. Needs a key-epoch design (open question in `in-progress.md`).
+- **No downgrade check when reading conversation rows.** A v1 row from a peer with a pinned KEM key is still accepted (old rows are legitimately v1). An attacker who can break X25519 *and* write rows could plant a v1 wrap of a key they chose.
+- **Push previews** check Ed25519 only: a 6.2 KB ML-DSA signature doesn't fit a 4 KB FCM push (`shortcut:` comment in `MessageNotification.ts`).
+- `created_at` is set by the server, so a database-level attacker can backdate a message to before the PQ pin time and skip the PQ check (same residual as `SIGNATURES_REQUIRED_AFTER`).
+- The local QR flow's 16-bit on-screen check and 4-digit proof are still grindable by a server (noted under #23); hybrid means it now has to swap both keys.
+
+**Tests:** Jest 246/246 (39 new or changed: `PostQuantum.test.ts` 15, plus hybrid cases in `MessageSigning`, `PeerKeyPins` (resolver), `LocalKeyTransfer`, `RemoteDevicePairing`). pgTAP `supabase/tests/pq_columns.test.sql` (29); all 10 files 186/186 on the local stack. `device-pairing` was not type-checked (no Deno here) or served locally.
+
+**Pending:** in order: apply the 4 migrations (`20261205000000`-`300`), deploy `device-pairing`, ship the app, wait for adoption, design and run conversation-key rotation, then stop writing v1 and later drop v1 reading (`TODO(pqc)` in `secured.ts`).
 
 ## 2026-11-26 — #23 fixed in code: remote pairing needs a check value typed on the old device (not applied or deployed)
 

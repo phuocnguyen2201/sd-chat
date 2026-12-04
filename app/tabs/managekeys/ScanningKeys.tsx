@@ -25,7 +25,8 @@ import { VStack } from '@/components/ui/vstack';
 import { AlertDialogBody } from '@/components/ui/alert-dialog';
 import { deleteAccountAndLocalData } from '@/utility/account/deleteAccount';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
-import { DevicePairing, isPairDataPayload } from '@/utility/securedMessage/DevicePairing';
+import { DevicePairing, PairingVersionError, isPairDataPayload } from '@/utility/securedMessage/DevicePairing';
+import { LocalPairingCode } from '@/utility/securedMessage/LocalPairingCode';
 import { LocalKeyTransfer, isLegacyPlaintextPayload } from '@/utility/securedMessage/LocalKeyTransfer';
 import { verifyAndImportIdentityKey } from '@/utility/securedMessage/ImportScannedIdentityKey';
 
@@ -53,7 +54,8 @@ export default function ScanningKeys() {
       code and the backup instead of the camera.
     */
     const [pairingKey] = useState(() => DevicePairing.publicKey());
-    const pairingCheck = pairingKey ? LocalKeyTransfer.pairingCheck(pairingKey) : null;
+    const [pairingKemKey] = useState(() => DevicePairing.kemPublicKey());
+    const pairingCheck = pairingKey && pairingKemKey ? LocalKeyTransfer.pairingCheck(pairingKey, pairingKemKey) : null;
 
     useEffect(() => {
         return () => DevicePairing.reset();
@@ -171,9 +173,15 @@ export default function ScanningKeys() {
         importingRef.current = true;
         let payload: KeyObject;
         try {
-            payload = await DevicePairing.openFromPeer(parsed);
+            // The KEM ciphertext doesn't fit the QR; the other device left it on the code row.
+            const status = await LocalPairingCode.status();
+            payload = await DevicePairing.openFromPeer(parsed, status.active ? status.kemCiphertext ?? null : null);
         } catch (error) {
             importingRef.current = false;
+            if (error instanceof PairingVersionError) {
+                Alert.alert('Update needed', error.message);
+                return;
+            }
             const expired = error instanceof Error && /expired/i.test(error.message);
             Alert.alert(
                 'Error',

@@ -66,11 +66,16 @@ jest.mock('@/utility/messages', () => ({
   conversationAPI: {},
   messageAPI: { refreshMessage: async () => ({ data: null }) },
   reactionAPI: {},
+  realtimeAPI: { subscribeToConversationRow: () => ({}) },
 }));
 jest.mock('@/utility/handleStorage', () => ({
   storageAPIs: {},
   filesAPI: {},
   utilityFunction: { buildFileUrl: () => '' },
+}));
+// No identity keys exist in this test, and the seeded messages are unsigned.
+jest.mock('@/utility/securedMessage/SenderSigningKeys', () => ({
+  resolveSenderKeys: async () => new Map(),
 }));
 jest.mock('expo-image-picker', () => ({}));
 jest.mock('expo-document-picker', () => ({}));

@@ -20,6 +20,8 @@ export type Profile = {
   displayname?: string;
   public_key?: string;
   signing_public_key?: string | null;
+  kem_public_key?: string | null;
+  pq_signing_public_key?: string | null;
   avatar_url?: string;
   bio?: string;
   created_at?: string;
@@ -71,6 +73,9 @@ export type PairInitPayload = {
 // A bystander who scans it gets ciphertext they cannot open.
 export type PairDataPayload = {
   req: 'pair_data';
+  // 2 = hybrid (X25519 + ML-KEM-1024). The 2 KB KEM ciphertext doesn't fit
+  // the QR; it travels in the pairing code row (LocalPairingCode).
+  v?: 2;
   senderEphemeralPublicKey: string; // base64
   ciphertext: string; // base64
   nonce: string; // base64
