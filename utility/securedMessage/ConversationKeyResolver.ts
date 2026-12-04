@@ -2,6 +2,7 @@ import { conversationAPI, profileAPI } from '@/utility/messages';
 import { ConversationKeyManager } from './ConversationKeyManagement';
 import { MessageEncryption } from './secured';
 import { PeerKeyPins } from './PeerKeyPins';
+import { KEM_PUBLIC_KEY_BYTES } from './PqKeys';
 
 /**
  * Identifies whose public key is expected to have wrapped a conversation
@@ -32,6 +33,88 @@ export type ConversationKeyLookup =
   | { status: 'failed' }
   | { status: 'peer_key_changed'; peerId: string; pinnedKey: string; newKey: string }
   | { status: 'untrusted' };
+
+/** A conversation key wrapped for one participant, in the shape storeConversationKey takes. */
+export type WrappedConversationKey = {
+  wrappedKey: string;
+  nonce: string;
+  /** Set for a hybrid (v2) wrap, null for X25519 only (v1). */
+  kemCiphertext: string | null;
+};
+
+/**
+ * The recipient's ML-KEM-1024 public key to wrap to, or null when they have
+ * none yet (their app hasn't published one). Their own key for the user's own
+ * row. A key published for the first time is pinned (trust on first use, like
+ * the X25519 key); after that it must match the pin.
+ *
+ * Throws instead of returning null once a KEM key is pinned but is missing or
+ * different: falling back to an X25519-only wrap then would be a downgrade.
+ * `published` is the recipient's `profiles.kem_public_key` when the caller has
+ * it already; undefined looks it up.
+ */
+async function recipientKemKey(
+  userId: string,
+  recipientId: string,
+  published?: string | null
+): Promise<Uint8Array | null> {
+  if (recipientId === userId) {
+    return MessageEncryption.ownKemKeyPair(userId)?.publicKey ?? null;
+  }
+  if (published === undefined) {
+    const { data } = await profileAPI.getParticipantsPublicKey([recipientId]);
+    published = data?.[0]?.kem_public_key ?? null;
+  }
+  if (!published) {
+    if (await PeerKeyPins.getPeerPqPin(userId, recipientId, 'kem')) {
+      throw new Error('The recipient no longer publishes the post-quantum key pinned for them');
+    }
+    return null;
+  }
+  const key = MessageEncryption.base64ToBytes(published);
+  if (key.length !== KEM_PUBLIC_KEY_BYTES) {
+    throw new Error('The recipient published a malformed post-quantum key');
+  }
+  const { state } = await PeerKeyPins.checkPeerPqKey(userId, recipientId, 'kem', published);
+  if (state === 'changed') {
+    throw new Error("The recipient's post-quantum key changed without their identity key changing");
+  }
+  return key;
+}
+
+/**
+ * Wrap `conversationKey` for one participant with this device's identity key:
+ * hybrid (v2) whenever the recipient has a KEM key, X25519 only (v1, logged)
+ * otherwise. Throws like wrapConversationKey when this device has no identity
+ * key, and when the recipient's pinned KEM key is gone or changed.
+ */
+export async function wrapConversationKeyFor(
+  conversationKey: Uint8Array,
+  userId: string,
+  recipientId: string,
+  recipientPublicKey: string,
+  publishedKemKey?: string | null
+): Promise<WrappedConversationKey> {
+  const recipientKey = MessageEncryption.base64ToBytes(recipientPublicKey);
+  const kemKey = await recipientKemKey(userId, recipientId, publishedKemKey);
+
+  if (kemKey) {
+    const wrapped = await MessageEncryption.wrapConversationKeyV2(conversationKey, recipientKey, kemKey, userId);
+    return {
+      wrappedKey: MessageEncryption.bytesToBase64(wrapped.wrappedKey),
+      nonce: MessageEncryption.bytesToBase64(wrapped.nonce),
+      kemCiphertext: MessageEncryption.bytesToBase64(wrapped.kemCiphertext),
+    };
+  }
+
+  console.warn('Recipient has no post-quantum key yet; wrapping the conversation key X25519 only (v1):', recipientId);
+  const wrapped = await MessageEncryption.wrapConversationKey(conversationKey, recipientKey, userId);
+  return {
+    wrappedKey: MessageEncryption.bytesToBase64(wrapped.wrappedKey),
+    nonce: MessageEncryption.bytesToBase64(wrapped.nonce),
+    kemCiphertext: null,
+  };
+}
 
 /**
  * Work out whose public key is expected to have wrapped `conversationId`'s
@@ -132,14 +215,25 @@ export async function resolveConversationKey(
     return lookedUpPeerId;
   };
 
+  // Read by wrap_version: v1 keeps the X25519 path (with its legacy-KDF
+  // fallback), v2 is hybrid. A row without the column (pre-migration) is v1.
+  const isV2 = wrappedKeyRow.wrap_version === 2;
+  const kemCiphertext: string | null = isV2 ? wrappedKeyRow.kem_ciphertext ?? null : null;
+  if (isV2 && !kemCiphertext) {
+    console.error('Cannot unwrap conversation key: v2 row without a KEM ciphertext', { conversationId });
+    return { status: 'failed' };
+  }
+
   for (const candidate of candidatePublicKeys) {
     try {
-      const conversationKey = await MessageEncryption.unwrapConversationKey(
-        MessageEncryption.base64ToBytes(wrappedKeyRow.wrapped_key),
-        MessageEncryption.base64ToBytes(wrappedKeyRow.key_nonce),
-        MessageEncryption.base64ToBytes(candidate),
-        userId
-      );
+      const wrappedKey = MessageEncryption.base64ToBytes(wrappedKeyRow.wrapped_key);
+      const keyNonce = MessageEncryption.base64ToBytes(wrappedKeyRow.key_nonce);
+      const candidateKey = MessageEncryption.base64ToBytes(candidate);
+      const conversationKey = kemCiphertext
+        ? await MessageEncryption.unwrapConversationKeyV2(
+            wrappedKey, keyNonce, MessageEncryption.base64ToBytes(kemCiphertext), candidateKey, userId
+          )
+        : await MessageEncryption.unwrapConversationKey(wrappedKey, keyNonce, candidateKey, userId);
 
       // A row this device wrapped for itself is self-trust, not peer trust -
       // there is no peer key to pin here.
@@ -166,7 +260,8 @@ export async function resolveConversationKey(
           userId,
           wrappedKeyRow.wrapped_key,
           wrappedKeyRow.key_nonce,
-          candidate
+          candidate,
+          kemCiphertext
         );
       }
 
@@ -267,13 +362,22 @@ export async function backfillMissingWrappedKeys(
       continue;
     }
 
-    const wrapped = await MessageEncryption.wrapConversationKey(conversationKey, recipientKey, userId);
+    let wrapped: WrappedConversationKey;
+    try {
+      wrapped = await wrapConversationKeyFor(
+        conversationKey, userId, participant.id, participant.public_key, participant.kem_public_key ?? null
+      );
+    } catch (error) {
+      console.warn('Skipping key backfill:', participant.id, error instanceof Error ? error.message : error);
+      continue;
+    }
     const { error } = await conversationAPI.fillMissingConversationKey(
       conversationId,
       participant.id,
-      MessageEncryption.bytesToBase64(wrapped.wrappedKey),
-      MessageEncryption.bytesToBase64(wrapped.nonce),
-      myPublicKey
+      wrapped.wrappedKey,
+      wrapped.nonce,
+      myPublicKey,
+      wrapped.kemCiphertext
     );
 
     if (error) {

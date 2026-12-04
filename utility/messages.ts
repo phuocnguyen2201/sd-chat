@@ -387,15 +387,17 @@ const { data, error } = await supabase.rpc('get_conversation_between_users', {
       return { data: null, error: error as Error };
     }
   },
-  async storeConversationKey(conversationId: string, userId: string, wrappedKey: string, nonce: string, other_Public_Key: string): Promise<ApiResponse<void>> {
+  /** `kemCiphertext` is set for a hybrid (v2) wrap and null for X25519 only (v1). */
+  async storeConversationKey(conversationId: string, userId: string, wrappedKey: string, nonce: string, other_Public_Key: string, kemCiphertext: string | null = null): Promise<ApiResponse<void>> {
     try {
-      // Implementation depends on how you want to store the key
       const { data, error } = await supabase
         .from('conversation_participants')
         .update({
           wrapped_key: wrappedKey,
           key_nonce: nonce,
-          other_party_pub_key: other_Public_Key
+          other_party_pub_key: other_Public_Key,
+          kem_ciphertext: kemCiphertext,
+          wrap_version: kemCiphertext ? 2 : 1,
         })
         .eq('conversation_id', conversationId)
         .eq('user_id', userId)
@@ -426,14 +428,16 @@ const { data, error } = await supabase.rpc('get_conversation_between_users', {
    * another device filled in the meantime is never overwritten - overwriting
    * one is how a conversation ends up with two different keys.
    */
-  async fillMissingConversationKey(conversationId: string, userId: string, wrappedKey: string, nonce: string, other_Public_Key: string): Promise<ApiResponse<void>> {
+  async fillMissingConversationKey(conversationId: string, userId: string, wrappedKey: string, nonce: string, other_Public_Key: string, kemCiphertext: string | null = null): Promise<ApiResponse<void>> {
     try {
       const { error } = await supabase
         .from('conversation_participants')
         .update({
           wrapped_key: wrappedKey,
           key_nonce: nonce,
-          other_party_pub_key: other_Public_Key
+          other_party_pub_key: other_Public_Key,
+          kem_ciphertext: kemCiphertext,
+          wrap_version: kemCiphertext ? 2 : 1,
         })
         .eq('conversation_id', conversationId)
         .eq('user_id', userId)
@@ -475,7 +479,7 @@ const { data, error } = await supabase.rpc('get_conversation_between_users', {
     try {
       const { data, error } = await supabase
         .from('conversation_participants')
-        .select('wrapped_key, key_nonce, other_party_pub_key, wrapped_by')
+        .select('wrapped_key, key_nonce, other_party_pub_key, wrapped_by, kem_ciphertext, wrap_version')
         .eq('conversation_id', conversationId)
         .eq('user_id', currentUser)
       

@@ -79,6 +79,10 @@ export async function senderVerifies(userId: string, data: MessagePushData): Pro
       key = (await PeerKeyPins.checkPeerSigningKey(userId, senderId, data.signing_public_key)).pinned;
     }
   }
+  // shortcut: Ed25519 only. The 6.2 KB ML-DSA signature can't fit a 4 KB push,
+  // so previews skip the PQ check; the chat screen checks both. Forging one
+  // needs a quantum computer at send time, not a recording. Upgrade if previews
+  // must be PQ-checked: fetch the row's pq_signature before showing text.
   return classifySignature(message, key) !== 'invalid';
 }
 

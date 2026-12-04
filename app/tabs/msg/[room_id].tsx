@@ -374,7 +374,8 @@ export default function ChatScreen() {
         const name = messages.find((m) => m.sender_id === peerId)?.displayname ?? '';
         if (await PeerKeyPins.confirmPeerKeyChange(name)) {
           await PeerKeyPins.trustPeerSigningKey(userId, peerId, k.changedTo);
-          keys.set(peerId, { key: k.changedTo });
+          // Looked up again, which also re-pins the PQ key cleared by the trust.
+          keys.set(peerId, (await resolveSenderKeys(userId, [peerId])).get(peerId) ?? { key: k.changedTo });
           setTrustedKeysVersion((v) => v + 1);
         }
       }
@@ -383,7 +384,8 @@ export default function ChatScreen() {
       const next: Record<string, SignatureState> = {};
       for (const m of messages) {
         if (!m.id) continue;
-        next[m.id] = classifySignatureCached(m, keys.get(m.sender_id ?? '')?.key ?? null);
+        const senderKey = keys.get(m.sender_id ?? '');
+        next[m.id] = classifySignatureCached(m, senderKey?.key ?? null, senderKey?.pq);
         // Each check takes milliseconds: let the UI thread run in between.
         await new Promise((resolve) => setTimeout(resolve, 0));
         if (cancelled) return;
@@ -730,7 +732,8 @@ export default function ChatScreen() {
           nonce: signed.nonce,
           key_nonce: signed.key_nonce,
           wrapped_key: signed.wrapped_key,
-          signature: signed.signature })
+          signature: signed.signature,
+          pq_signature: signed.pq_signature })
         .eq('id', editingMessageId)
         .eq('sender_id', userId);
         

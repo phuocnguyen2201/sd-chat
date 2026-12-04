@@ -50,6 +50,7 @@ import {
   backfillMissingWrappedKeys,
   resolveConversationKey,
   resolveConversationKeyInteractive,
+  wrapConversationKeyFor,
 } from '../ConversationKeyResolver';
 import { conversationAPI, profileAPI } from '@/utility/messages';
 
@@ -325,7 +326,8 @@ describe('resolveConversationKey with peer pinning', () => {
       ME,
       expect.any(String),
       expect.any(String),
-      peer.publicKey
+      peer.publicKey,
+      null // a v1 row stays v1
     );
   });
 });
@@ -598,5 +600,145 @@ describe('resolveConversationKey with wrapped_by (security #22)', () => {
     expect(await PeerKeyPins.checkPeerKey(ME, CREATOR, creator.publicKey)).toEqual({ state: 'match', pinned: creator.publicKey });
     // Nothing was pinned for the member: probing it is a first use.
     expect(await PeerKeyPins.checkPeerKey(ME, MEMBER, 'probe')).toEqual({ state: 'new', pinned: 'probe' });
+  });
+});
+
+/*
+  Hybrid (v2) rows, PQC step C: written whenever the recipient has a KEM key,
+  read by wrap_version, and never quietly downgraded once a KEM key is pinned.
+*/
+describe('hybrid conversation-key rows (v2)', () => {
+  const setupPeer = async () => {
+    const me = await MessageEncryption.generateKeyPair();
+    const peer = await MessageEncryption.generateKeyPair();
+    // Derive the peer's KEM key the way their own device would.
+    MessageEncryption.setPrivateKey(PEER, MessageEncryption.base64ToBytes(peer.privateKey));
+    const peerKem = MessageEncryption.bytesToBase64(MessageEncryption.ownKemKeyPair(PEER)!.publicKey);
+    MessageEncryption.setPrivateKey(ME, MessageEncryption.base64ToBytes(me.privateKey));
+    return { me, peer, peerKem };
+  };
+
+  it('wraps v2 when the recipient publishes a KEM key, and pins it', async () => {
+    const { peer, peerKem } = await setupPeer();
+    const conversationKey = await MessageEncryption.createConversationKey();
+    const wrapped = await wrapConversationKeyFor(conversationKey, ME, PEER, peer.publicKey, peerKem);
+    expect(wrapped.kemCiphertext).not.toBeNull();
+    expect(await PeerKeyPins.getPeerPqPin(ME, PEER, 'kem')).not.toBeNull();
+  });
+
+  it('wraps v1 and logs it when the recipient has no KEM key yet', async () => {
+    const { peer } = await setupPeer();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const wrapped = await wrapConversationKeyFor(await MessageEncryption.createConversationKey(), ME, PEER, peer.publicKey, null);
+    expect(wrapped.kemCiphertext).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('always wraps the self row v2, with no lookup', async () => {
+    const { me } = await setupPeer();
+    const wrapped = await wrapConversationKeyFor(await MessageEncryption.createConversationKey(), ME, ME, me.publicKey);
+    expect(wrapped.kemCiphertext).not.toBeNull();
+    expect(mockedProfileAPI.getParticipantsPublicKey).not.toHaveBeenCalled();
+  });
+
+  it('looks the KEM key up when the caller does not pass one', async () => {
+    const { peer, peerKem } = await setupPeer();
+    mockedProfileAPI.getParticipantsPublicKey.mockResolvedValue({ data: [{ id: PEER, kem_public_key: peerKem }] });
+    const wrapped = await wrapConversationKeyFor(await MessageEncryption.createConversationKey(), ME, PEER, peer.publicKey);
+    expect(wrapped.kemCiphertext).not.toBeNull();
+  });
+
+  it('refuses to downgrade once a KEM key is pinned: gone or changed throws', async () => {
+    const { peer, peerKem } = await setupPeer();
+    const key = await MessageEncryption.createConversationKey();
+    await wrapConversationKeyFor(key, ME, PEER, peer.publicKey, peerKem);
+
+    await expect(wrapConversationKeyFor(key, ME, PEER, peer.publicKey, null)).rejects.toThrow(/no longer publishes/);
+    const otherKem = MessageEncryption.bytesToBase64(MessageEncryption.generateEphemeralKemKeyPair().publicKey);
+    await expect(wrapConversationKeyFor(key, ME, PEER, peer.publicKey, otherKem)).rejects.toThrow(/changed/);
+  });
+
+  it('resolves a v2 row on the v2 path', async () => {
+    const { me, peer } = await setupPeer();
+    const conversationKey = await MessageEncryption.createConversationKey();
+    // The peer wraps for me, v2, with my derived KEM key.
+    const myKem = MessageEncryption.ownKemKeyPair(ME)!.publicKey;
+    MessageEncryption.setPrivateKey(PEER, MessageEncryption.base64ToBytes(peer.privateKey));
+    const wrapped = await MessageEncryption.wrapConversationKeyV2(conversationKey, MessageEncryption.base64ToBytes(me.publicKey), myKem, PEER);
+
+    mockedConversationAPI.getWrappedKeyCurrent.mockResolvedValue({
+      data: [{
+        wrapped_key: MessageEncryption.bytesToBase64(wrapped.wrappedKey),
+        key_nonce: MessageEncryption.bytesToBase64(wrapped.nonce),
+        other_party_pub_key: peer.publicKey,
+        wrapped_by: PEER,
+        wrap_version: 2,
+        kem_ciphertext: MessageEncryption.bytesToBase64(wrapped.kemCiphertext),
+      }],
+    });
+
+    const lookup = await resolveConversationKey(CONVO, ME, { peerId: PEER, publicKey: peer.publicKey });
+    expect(lookup).toEqual({ status: 'found', key: conversationKey });
+  });
+
+  it('fails a v2 row whose KEM ciphertext was swapped or stripped', async () => {
+    const { me, peer } = await setupPeer();
+    const conversationKey = await MessageEncryption.createConversationKey();
+    const myKem = MessageEncryption.ownKemKeyPair(ME)!.publicKey;
+    MessageEncryption.setPrivateKey(PEER, MessageEncryption.base64ToBytes(peer.privateKey));
+    const wrapped = await MessageEncryption.wrapConversationKeyV2(conversationKey, MessageEncryption.base64ToBytes(me.publicKey), myKem, PEER);
+    const otherCt = (await MessageEncryption.wrapConversationKeyV2(conversationKey, MessageEncryption.base64ToBytes(me.publicKey), myKem, PEER)).kemCiphertext;
+    const row = {
+      wrapped_key: MessageEncryption.bytesToBase64(wrapped.wrappedKey),
+      key_nonce: MessageEncryption.bytesToBase64(wrapped.nonce),
+      other_party_pub_key: peer.publicKey,
+      wrapped_by: PEER,
+      wrap_version: 2,
+    };
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    mockedConversationAPI.getWrappedKeyCurrent.mockResolvedValue({ data: [{ ...row, kem_ciphertext: MessageEncryption.bytesToBase64(otherCt) }] });
+    expect((await resolveConversationKey(CONVO, ME, { peerId: PEER })).status).toBe('failed');
+
+    mockedConversationAPI.getWrappedKeyCurrent.mockResolvedValue({ data: [{ ...row, kem_ciphertext: null }] });
+    expect((await resolveConversationKey(CONVO, ME, { peerId: PEER })).status).toBe('failed');
+    error.mockRestore();
+  });
+
+  it('still resolves a v1 row (no wrap_version column) on the v1 path', async () => {
+    const { me, peer } = await setupPeer();
+    const conversationKey = await MessageEncryption.createConversationKey();
+    const wrapped = await wrapAs(PEER, MessageEncryption.base64ToBytes(peer.privateKey), MessageEncryption.base64ToBytes(me.publicKey), conversationKey);
+    MessageEncryption.setPrivateKey(ME, MessageEncryption.base64ToBytes(me.privateKey));
+    mockedConversationAPI.getWrappedKeyCurrent.mockResolvedValue({
+      data: [{
+        wrapped_key: MessageEncryption.bytesToBase64(wrapped.wrappedKey),
+        key_nonce: MessageEncryption.bytesToBase64(wrapped.nonce),
+        other_party_pub_key: peer.publicKey,
+        wrapped_by: PEER,
+      }],
+    });
+    expect(await resolveConversationKey(CONVO, ME, { peerId: PEER })).toEqual({ status: 'found', key: conversationKey });
+  });
+
+  it('backfills a member with a KEM key as v2, and skips one whose pinned KEM key vanished', async () => {
+    const { me, peer, peerKem } = await setupPeer();
+    mockedConversationAPI.getParticipantKeyRows.mockResolvedValue({ data: [{ user_id: PEER, wrapped_key: null }] });
+    mockedProfileAPI.getParticipantsPublicKey.mockResolvedValue({
+      data: [{ id: PEER, public_key: peer.publicKey, kem_public_key: peerKem }],
+    });
+    const conversationKey = await MessageEncryption.createConversationKey();
+    await backfillMissingWrappedKeys(CONVO, ME, me.publicKey, conversationKey);
+    expect(mockedConversationAPI.fillMissingConversationKey).toHaveBeenCalledWith(
+      CONVO, PEER, expect.any(String), expect.any(String), me.publicKey, expect.any(String)
+    );
+
+    mockedConversationAPI.fillMissingConversationKey.mockClear();
+    mockedProfileAPI.getParticipantsPublicKey.mockResolvedValue({ data: [{ id: PEER, public_key: peer.publicKey, kem_public_key: null }] });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await backfillMissingWrappedKeys(CONVO, ME, me.publicKey, conversationKey);
+    expect(mockedConversationAPI.fillMissingConversationKey).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

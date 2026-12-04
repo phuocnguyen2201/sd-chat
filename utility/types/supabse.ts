@@ -134,6 +134,8 @@ export interface UserProfile {
   avatar_url: string | null
   public_key: string | null
   signing_public_key?: string | null
+  kem_public_key?: string | null
+  pq_signing_public_key?: string | null
   created_at: string
   files_profiles: Files [] | null
 }
@@ -187,6 +189,8 @@ export interface Message {
   created_at?: string;
   /** Sender's Ed25519 signature over the row (security #8c); null on older messages. */
   signature?: string | null;
+  /** Sender's ML-DSA-87 signature over the same fields (PQC step E); null on older messages. */
+  pq_signature?: string | null;
 }
 
 export interface Reaction {

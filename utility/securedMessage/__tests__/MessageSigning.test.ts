@@ -33,6 +33,7 @@ import {
   buildSignedMessageRow,
   classifySignature,
   deriveSigningKeyPair,
+  ownPqSigningPublicKey,
   ownSigningPublicKey,
   type SignedMessageRow,
 } from '../MessageSigning';
@@ -202,5 +203,95 @@ describe('PeerKeyPins signing keys', () => {
     expect(await PeerKeyPins.getPinnedSigningKey(ALICE, BOB)).toBeNull();
     await PeerKeyPins.checkPeerSigningKey(ALICE, BOB, 'signing-key');
     expect(await PeerKeyPins.getPinnedSigningKey('carol-id', BOB)).toBeNull();
+  });
+});
+
+describe('hybrid signatures (PQC step E)', () => {
+  let conversationKey: Uint8Array;
+  const PINNED = '2026-12-05T00:00:00.000Z';
+  const AFTER = '2026-12-06T00:00:00.000Z';
+  const BEFORE = '2026-12-01T00:00:00.000Z';
+
+  beforeEach(async () => {
+    mockSecureStoreData.clear();
+    giveIdentityKey(ALICE);
+    conversationKey = await MessageEncryption.createConversationKey();
+  });
+
+  const aliceKeys = () => ({
+    ed: ownSigningPublicKey(ALICE),
+    pq: { key: ownPqSigningPublicKey(ALICE)!, since: PINNED },
+  });
+
+  it('signs every new row with ML-DSA-87 as well', () => {
+    const row = sendText(ALICE, 'hi', conversationKey);
+    expect(MessageEncryption.base64ToBytes(row.pq_signature).length).toBe(4627);
+  });
+
+  it('is verified when both signatures check out', () => {
+    const { ed, pq } = aliceKeys();
+    const row = { ...sendText(ALICE, 'hi', conversationKey), created_at: AFTER };
+    expect(classifySignature(row, ed, null, pq)).toBe('verified');
+  });
+
+  it('is invalid when the PQ signature is bad, even with a good Ed25519 one', () => {
+    const { ed, pq } = aliceKeys();
+    const row = { ...sendText(ALICE, 'hi', conversationKey), created_at: AFTER };
+    const other = sendText(ALICE, 'something else', conversationKey);
+    expect(classifySignature({ ...row, pq_signature: other.pq_signature }, ed, null, pq)).toBe('invalid');
+    expect(classifySignature({ ...row, pq_signature: 'garbage' }, ed, null, pq)).toBe('invalid');
+  });
+
+  it('is invalid when a PQ sender sends no PQ signature after the pin', () => {
+    const { ed, pq } = aliceKeys();
+    const row = { ...sendText(ALICE, 'hi', conversationKey), pq_signature: null };
+    expect(classifySignature({ ...row, created_at: AFTER }, ed, null, pq)).toBe('invalid');
+    expect(classifySignature({ ...row, created_at: undefined }, ed, null, pq)).toBe('invalid');
+    // From before this device pinned the PQ key: Ed25519 alone, as it was signed.
+    expect(classifySignature({ ...row, created_at: BEFORE }, ed, null, pq)).toBe('verified');
+  });
+
+  it('is invalid when the PQ key changed from its pin (key blanked)', () => {
+    const { ed } = aliceKeys();
+    const row = { ...sendText(ALICE, 'hi', conversationKey), created_at: AFTER };
+    expect(classifySignature(row, ed, null, { key: '', since: PINNED })).toBe('invalid');
+  });
+
+  it('checks Ed25519 only for senders with no PQ key on record', () => {
+    const { ed } = aliceKeys();
+    const row = { ...sendText(ALICE, 'hi', conversationKey), pq_signature: null };
+    expect(classifySignature(row, ed)).toBe('verified');
+  });
+
+  it('still fails a bad Ed25519 signature even with a good PQ one', () => {
+    const { pq } = aliceKeys();
+    giveIdentityKey(BOB);
+    const row = { ...sendText(ALICE, 'hi', conversationKey), created_at: AFTER };
+    expect(classifySignature(row, ownSigningPublicKey(BOB), null, pq)).toBe('invalid');
+  });
+});
+
+describe('PeerKeyPins PQ keys', () => {
+  beforeEach(() => mockSecureStoreData.clear());
+
+  it('pins only a hash, on first use, then reports match or changed', async () => {
+    const big = 'A'.repeat(3456);
+    const first = await PeerKeyPins.checkPeerPqKey(ALICE, BOB, 'pq_signing', big);
+    expect(first.state).toBe('new');
+    expect(await PeerKeyPins.checkPeerPqKey(ALICE, BOB, 'pq_signing', big)).toEqual({ state: 'match', since: first.since });
+    expect((await PeerKeyPins.checkPeerPqKey(ALICE, BOB, 'pq_signing', 'B'.repeat(3456))).state).toBe('changed');
+    for (const value of mockSecureStoreData.values()) {
+      expect(value.length).toBeLessThan(2048);
+    }
+  });
+
+  it('forgets the PQ pins when the key they derive from is trusted anew', async () => {
+    await PeerKeyPins.checkPeerPqKey(ALICE, BOB, 'pq_signing', 'pq');
+    await PeerKeyPins.checkPeerPqKey(ALICE, BOB, 'kem', 'kem');
+    await PeerKeyPins.trustPeerSigningKey(ALICE, BOB, 'new-ed25519');
+    expect(await PeerKeyPins.getPeerPqPin(ALICE, BOB, 'pq_signing')).toBeNull();
+    expect(await PeerKeyPins.getPeerPqPin(ALICE, BOB, 'kem')).not.toBeNull();
+    await PeerKeyPins.trustPeerKey(ALICE, BOB, 'new-x25519');
+    expect(await PeerKeyPins.getPeerPqPin(ALICE, BOB, 'kem')).toBeNull();
   });
 });

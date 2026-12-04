@@ -20,6 +20,8 @@ export type Profile = {
   displayname?: string;
   public_key?: string;
   signing_public_key?: string | null;
+  kem_public_key?: string | null;
+  pq_signing_public_key?: string | null;
   avatar_url?: string;
   bio?: string;
   created_at?: string;
