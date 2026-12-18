@@ -1,10 +1,11 @@
--- Storage RLS tests (#10, storage half): everyone signed in can read app objects,
--- but only add to their own avatar folder or a conversation they're in, and only
--- change or delete what they uploaded. Same users as ownership_rls.test.sql:
+-- Storage RLS tests (#10 storage half, #33): everyone signed in can read profile
+-- pictures, but conversation files and group avatars only as a member (or as the
+-- uploader); only add to their own avatar folder or a conversation they're in, and
+-- only change or delete what they uploaded. Same users as ownership_rls.test.sql:
 -- A and B share DM C1 and group G; O shares only DM C2 with A.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(29);
 
 create schema tests;
 grant usage on schema tests to authenticated;
@@ -54,12 +55,26 @@ insert into storage.objects (bucket_id, name, owner_id) values
   ('avatars',     'avatars/22222222-2222-2222-2222-222222222222/b.jpg',          '22222222-2222-2222-2222-222222222222'),
   ('avatars',     'avatars/d1000000-0000-0000-0000-000000000000/g.jpg',          '11111111-1111-1111-1111-111111111111'),
   ('storage-msg', 'storage-msg/c1000000-0000-0000-0000-000000000000/img-a',      '11111111-1111-1111-1111-111111111111'),
-  ('chat-files',  'chat-files/c1000000-0000-0000-0000-000000000000/file-b',      '22222222-2222-2222-2222-222222222222');
+  ('chat-files',  'chat-files/c1000000-0000-0000-0000-000000000000/file-b',      '22222222-2222-2222-2222-222222222222'),
+  ('storage-msg', 'storage-msg/c2000000-0000-0000-0000-000000000000/img-o',      '33333333-3333-3333-3333-333333333333'),
+  ('storage-msg', 'storage-msg/legacy-plaintext.jpg',                            '11111111-1111-1111-1111-111111111111');
 
--- SELECT: everyone signed in sees the app's objects -------------------------------
+-- SELECT (#33): profile pictures for everyone signed in; conversation folders for
+-- members only; the uploader always sees their own objects -----------------------
 select tests.login('33333333-3333-3333-3333-333333333333');
-select is(tests.rows($$select 1 from storage.objects where bucket_id = 'avatars'$$), 3, 'select: O can see every avatar');
-select is(tests.rows($$select 1 from storage.objects where bucket_id in ('storage-msg', 'chat-files')$$), 2, 'select: O can see attachments of other chats');
+select is(tests.rows($$select 1 from storage.objects where bucket_id = 'avatars' and name like 'avatars/1111%'$$), 1, 'select: O can see A''s profile picture');
+select is(tests.rows($$select 1 from storage.objects where bucket_id = 'avatars' and name like 'avatars/2222%'$$), 1, 'select: O can see B''s profile picture');
+select is(tests.rows($$select 1 from storage.objects where name = 'avatars/d1000000-0000-0000-0000-000000000000/g.jpg'$$), 0, 'select: O cannot see the avatar of group G (not a member)');
+select is(tests.rows($$select 1 from storage.objects where bucket_id in ('storage-msg', 'chat-files')$$), 1, 'select: O sees only attachments of chats O is in (C2)');
+select is(tests.rows($$select 1 from storage.objects where name like '%/c1000000-%'$$), 0, 'select: O cannot see anything in C1');
+select is(tests.rows($$select 1 from storage.objects where name = 'storage-msg/legacy-plaintext.jpg'$$), 0, 'select: O cannot see a legacy object at an old path');
+select tests.login('22222222-2222-2222-2222-222222222222');
+select is(tests.rows($$select 1 from storage.objects where name like '%/c1000000-%'$$), 2, 'select: B sees both attachments of C1 (member)');
+select is(tests.rows($$select 1 from storage.objects where name = 'avatars/d1000000-0000-0000-0000-000000000000/g.jpg'$$), 1, 'select: B sees the avatar of group G (member)');
+select is(tests.rows($$select 1 from storage.objects where name like '%/c2000000-%'$$), 0, 'select: B cannot see C2 (A and O only)');
+select is(tests.rows($$select 1 from storage.objects where name = 'storage-msg/legacy-plaintext.jpg'$$), 0, 'select: B cannot see A''s legacy object');
+select tests.login('11111111-1111-1111-1111-111111111111');
+select is(tests.rows($$select 1 from storage.objects where name = 'storage-msg/legacy-plaintext.jpg'$$), 1, 'select: A still sees their own legacy object');
 
 -- INSERT ------------------------------------------------------------------------
 select tests.login('11111111-1111-1111-1111-111111111111');

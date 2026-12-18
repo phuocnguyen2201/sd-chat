@@ -1,5 +1,15 @@
 # In Progress / Open Items
 
+## OWASP review findings (2026-12-18): found, not fixed
+0. **The repo is public and security-scan.md is tracked.** Decide before committing the 2026-12-18 entry (it has a working PoC for #33).
+1. #33 (Medium): fix written and tested locally on branch `security/33-storage-read-members` (uncommitted). Next: commit and open a PR, then `supabase db push` (applies `20261218000000_storage_read_members.sql`); on a device check that chat images, files, profile pictures and a group avatar still show. Then re-encrypt or delete the legacy plaintext attachments on the live project.
+2. #34: revoke INSERT/UPDATE on `messages.created_at`, `read_by`, `id` from `authenticated` (or force `created_at` in a trigger).
+3. #35: show reaction names from `profiles`, not `reactions.sender_username`.
+4. #36: decide on shorter `jwt_expiry` or an `auth.sessions` check in RLS.
+5. #37: drop `profiles_seed_users_select` once Maestro doesn't need the seed users (#138). #38: revoke TRUNCATE/TRIGGER/REFERENCES and anon writes.
+6. Check the live Realtime publication; if `messages`/`reactions` are in it, repeat the outsider probe (`.claude/skills/owasp-top-10-review/references/probes.md`).
+7. Close GitHub #163 (allowBackup confirmed in the merged manifest).
+
 ## #32 post-quantum hybrid (2026-12-04): code + tests done on `security/pqc-hybrid`, nothing applied or shipped
 1. Review and open a PR from `security/pqc-hybrid`.
 2. `supabase db push` (applies `20261205000000`-`20261205000300`). Must come before the app ships: the new app reads and writes `wrap_version` / `kem_ciphertext`.

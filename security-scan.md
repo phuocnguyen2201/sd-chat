@@ -1,20 +1,76 @@
 # Security Scan
 
-## Current status (2026-11-27)
+## Current status (2026-12-18)
 
 Latest status for every finding. The dated entries below keep their status as of that date, so some of them are out of date.
+
+**2026-12-18 OWASP Top 10:2025 review (local stack):** new #33 (Medium, storage readable by any account), #34–#36 (Low), #37–#38 (Info). See the dated entry below. #10 is reopened by #33 for reads; #25 is now done (merged manifest checked).
 
 **Live check 2026-11-27 (read-only, `supabase migration list --linked`, `supabase functions list`):** every migration up to `20261126000200` is applied. `device-pairing` v11 (deployed 2026-11-26 11:22, after the last commit to it), `push` v38 (2026-11-24), `delete-account` v5 (2026-11-23, after its last code change on 2026-10-26). So nothing server-side is waiting for a deploy. What's left is device checks and dashboard settings.
 
 | Status | Findings |
 |---|---|
-| ✅ Done (15) | #1, #2, #3, #6, #9, #10, #11, #15, #16, #17, #19, #24, #27, #29, #30 |
-| 🟡 Live, not checked on a device (15) | #4, #5, #7, #8a, #8b, #8c, #12, #13, #18, #20, #22, #23, #25, #26, #31 |
-| 🟡 Needs a dashboard setting (2) | #14 (leaked-password protection is off), #21 (turn on Secure password change; also run the Maestro flows) |
-| 🔴 Open (1) | #28 (Info, `npm audit`: build tooling only) |
-| 🟡 Code done, not applied or shipped (1) | #32 post-quantum hybrid (2026-12-04, branch `security/pqc-hybrid`) |
+| ✅ Done (16) | #1, #2, #3, #6, #9, #10 (writes only; reads: see #33), #11, #15, #16, #17, #19, #24, #25, #27, #29, #30 |
+| 🟡 Live, not checked on a device (14) | #4, #5, #7, #8a, #8b, #8c, #12, #13, #18, #20, #22, #23, #26, #31 |
+| 🟡 Needs a dashboard setting (2) | #14 (leaked-password protection is off), #21 (turn on Secure password change; also run the Maestro flows; `delete-account` still has no server-side recent sign-in check) |
+| 🟡 Code + tests done, not applied (1) | #33 (Medium, storage reads; `20261218000000_storage_read_members.sql`, branch `security/33-storage-read-members`) |
+| 🔴 Open (6) | #34 (Low, senders control `created_at`/`read_by`), #35 (Low, spoofable reaction names), #36 (Low, signed-out tokens work on the data API until expiry), #37 (Info, seed-user profile policy), #38 (Info, broad table grants), #28 (Info, `npm audit`) |
+| 🟡 Merged, not applied or shipped (1) | #32 post-quantum hybrid (merged in PR #184; migrations `20261205*` not on the live project) |
 
-Other follow-ups: #8c set `SIGNATURES_REQUIRED_AFTER` once most users are on the new build; #23 the remote pairing screens (S4.3.2, S4.3.3) must use the new `challenge`/`reveal`/`approve` API; #25 confirm `allowBackup="false"` in a built APK.
+Other follow-ups: #8c set `SIGNATURES_REQUIRED_AFTER` once most users are on the new build; #23 the remote pairing screens (S4.3.2, S4.3.3) must use the new `challenge`/`reveal`/`approve` API.
+
+## 2026-12-18 — OWASP Top 10:2025 review (manual, local stack, `main` @ `8aad774`)
+
+Done with the project skill `.claude/skills/owasp-top-10-review/` (Strix's agents weren't run: no LLM key). Only what was reproduced counts as a finding.
+
+**Scope:** local Supabase with every migration up to `20261205000300` applied, edge functions served locally (`supabase functions serve`), app source. Accounts: A and B (a DM and a group), O (outsider). Storage buckets were created locally (they don't exist in the local seed). **Production was not touched.** It differs from local: the four `20261205*` PQC migrations aren't live yet, the live Realtime publication and dashboard auth settings weren't checked.
+**Baseline:** pgTAP 186/186, Jest 246/246. `npm audit --omit=dev`: 1 critical, 8 high, 9 moderate (see #28).
+
+| Category | Attempted | Result |
+|---|---|---|
+| A01 Broken Access Control | Outsider reads, counts and embeds on all 13 tables; cross-user updates; message/reaction moves into foreign conversations; participant insert; `wrapped_key` overwrite; storage list/download/upload/overwrite/delete; Realtime as outsider (with a member control); RPCs with other users' ids | **#33 proven** (storage reads). Tables, RPCs, Realtime (`conversations`) hold. Moves into foreign conversations are blocked: Postgres applies the SELECT policy to the new row, not the UPDATE policy's `with check` |
+| A02 Security Misconfiguration | `config.toml` auth, function `verify_jwt`, CORS, grants, keys in `.env`/`eas.json`, anon access | **#37, #38** (Info). Only publishable keys present (#1, #15 still fixed). CORS `*` on functions is harmless with bearer tokens |
+| A03 Supply Chain | `npm audit`, function imports, workflow actions and triggers | #28 updated. Functions import `npm:@supabase/supabase-js@2` (floating within v2); actions pinned by tag, not SHA. Default workflow token is read-only; no `pull_request_target` |
+| A04 Cryptographic Failures | CSPRNG use, nonce generation, constant-time compares, logging, signed fields, plaintext at rest on server | Nothing new proven. All randomness from `expo-crypto`/`nacl.randomBytes`; proofs compared in constant time; logs carry ids only. `created_at` is not signed (part of #34). Legacy plaintext attachments exposed via #33 |
+| A05 Injection | Dynamic SQL in migrations, PostgREST filter strings, HTML sinks, confirm page | Nothing found: no `execute` in SQL, no server-side `or`/`ilike` filters built from input, the confirm page uses `textContent` |
+| A06 Insecure Design | Group creation, membership, key backfill, impersonation | **#35** (Low). Design notes below |
+| A07 Authentication Failures | Weak password signup, brute force, token reuse after sign-out, function token checks | **#36** (Low). Weak passwords refused (8+ chars, all classes); 25 wrong passwords gave no 429 (limit is 30 per 5 min per IP); refresh token revoked on sign-out; edge functions reject signed-out tokens |
+| A08 Integrity Failures | Signature coverage, OTA updates, CI artifacts | **#34** (Low). No `expo-updates`, so no OTA channel to abuse |
+| A09 Logging & Alerting | Not testable from outside | Code review only: functions log failures without secrets; there is no alerting on repeated auth or pairing failures. Not assessed at runtime |
+| A10 Exceptional Conditions | Malformed JSON, wrong types, unknown actions, 5 MB body, missing secret; client signature errors | Nothing found: 400/401 with generic messages, no stack traces; `push` refuses everything when its secret is unset; signature checks fail closed |
+
+### New findings
+
+**#33 (Medium, A01) Any signed-in account can list and download every object in all three storage buckets.** `app_objects_select` (from `20261023000000_storage_ownership_rls.sql`) only checks `bucket_id`. Signup is open, so "any account" means anyone. **Proof:** A uploaded `chat-files/<A–B DM id>/medical-report.pdf`; O listed `chat-files/` (got every conversation folder id), listed the DM folder (name and size) and downloaded the file contents. O's upload, overwrite and delete in that folder were refused (#10's write half holds). **Impact:** attachments sent before #5 are plaintext (the 2026-10-23 live check counted 17 at old filename-based paths), group and profile avatars are readable by non-members, and every conversation's id, file count, sizes and upload times are listable. #10 accepted open reads because attachments are ciphertext since #5; the legacy files and the metadata weren't weighed then. **Fix:** SELECT on `chat-files` and `storage-msg` (and group folders in `avatars`) only when `is_conversation_member((storage.foldername(name))[2]::uuid)`; keep `avatars/<user id>/` readable by signed-in users. Then re-encrypt or delete the legacy plaintext objects. Add the outsider cases to `storage_rls.test.sql`. Status: open.
+
+**#33 fix (2026-12-18, code + tests, applied locally only).** `supabase/migrations/20261218000000_storage_read_members.sql` replaces `app_objects_select`: an object is readable by its uploader (`owner_id`), by any signed-in user if it's in a profile picture folder (`avatars/<profile id>/`), and otherwise only by members of the conversation in its folder (`is_conversation_member`). The app shows files through stored signed URLs, which don't go through this policy, so display is unaffected. `storage_rls.test.sql` now has 29 checks (11 for reads); with the old policy 6 of them fail (every outsider case), with the new one all pass. Full pgTAP 195/195. Storage API replay on the local stack: O's listing of `chat-files/` and of the DM folder return `[]`, O's download and signed-URL request fail; A can still upload, create a signed URL (which works without a login), B (member) can download and list, O can read A's profile picture but not a group avatar, and A can delete their own avatar. **Still to do:** `supabase db push` on the live project; then re-encrypt or delete the legacy plaintext attachments, which stay reachable through any signed URL already stored in `files` (365-day tokens) for members.
+
+**#34 (Low, A08/A01) Senders control `created_at` and `read_by` on their own messages.** `authenticated` has INSERT and UPDATE on every `messages` column, and the policies only check `sender_id`. **Proof:** B inserted a message with `created_at = 2020-01-01` (stored as given) and set `read_by` on its own message to O's id. **Impact:** a member can plant messages that appear weeks back in the history (ordering is by `created_at`, which isn't covered by the signature, so they still show as verified) and fake read receipts. It also corrects #32's residual note: `created_at` is not server-set. A normal user can't use this to skip another sender's PQ check, because they can only write their own rows. **Fix:** revoke INSERT/UPDATE on `created_at`, `read_by` and `id` from `authenticated` (`read_by` is already written by `mark_messages_as_read`, a security definer), or force `created_at = now()` in a trigger. Status: open.
+
+**#35 (Low, A06) Reaction sender names are client-supplied.** `reactions.sender_username` is free text in the insert, and `app/tabs/msg/[room_id].tsx:1050` shows it as-is. **Proof:** B reacted to A's message with `sender_username = "A (spoofed)"`; the row was stored. **Impact:** a member can make a reaction appear to come from another member. **Fix:** show the name from `profiles` via `sender_id` (or set the column in a trigger) and drop it from the client insert. Status: open.
+
+**#36 (Low, A07) Signed-out access tokens keep working on the data API until they expire.** **Proof:** O signed in, signed out (204), then used the old access token: `/auth/v1/user` returned 403 and `device-pairing` 401, but `POST /rest/v1/messages` returned 201. **Impact:** "Sign Out" on a lost or compromised device doesn't stop a copied token for up to `jwt_expiry` (1 hour). This is Supabase's default JWT behaviour. **Fix options:** shorter `jwt_expiry`, or have RLS check that the token's `session_id` still exists in `auth.sessions` (costs a lookup per query). Status: open, decide.
+
+**#37 (Info, A02) Leftover seed-user policy exposes profiles to anonymous users.** `profiles_seed_users_select` (`20261010000000`) lets `anon` read profiles whose `displayname` is `Testing` or `Android Simulator`. **Proof:** B set its display name to `Testing`, and an anonymous request then returned B's profile. A user can only expose their own profile, but the policy shouldn't be on the live project. Related to GitHub #138. **Fix:** drop the policy once Maestro no longer needs it. Status: open.
+
+**#38 (Info, A02) Broad table grants.** `anon` and `authenticated` hold TRUNCATE, TRIGGER and REFERENCES on the public tables, and `anon` holds INSERT/UPDATE/DELETE on most of them (Supabase defaults). PostgREST can't issue TRUNCATE and RLS blocks the rest, so nothing is reachable today, but TRUNCATE ignores RLS. **Fix:** revoke TRUNCATE, TRIGGER, REFERENCES from both roles, and table writes from `anon`. Status: open.
+
+### Re-verified
+- #1, #15: `.env` and `eas.json` hold only `sb_publishable_` keys.
+- #9: an outsider can't insert participant rows (`permission denied`) or read others' rows.
+- #10 (writes): outsiders can't upload, overwrite or delete in another conversation's folder.
+- #11, #30: RPC bodies take the caller from `auth.uid()`; `p_user_id` is ignored; no RPC is executable by `anon`; all have `search_path = ''`.
+- #21: still open on the server: `delete-account` accepts any valid session token (it does reject signed-out ones).
+- #22: a member can fill another member's empty `wrapped_key`, and `wrapped_by` records who did, as designed.
+- #24: usernames come back masked.
+- #25: `android:allowBackup="false"` in the source and the Gradle-merged manifest (GitHub #163).
+- #31: members can update only `name` and `avatar_url` on `conversations`.
+- `push`: no secret, wrong secret or a user JWT all get 401.
+
+### Suspected, not proven
+- Realtime on `messages` and `reactions`: the local publication only has `conversations`, so outsider subscriptions to messages couldn't be tested. Check the live publication, then repeat the probe.
+- No per-account lockout on sign-in (only the per-IP limit). Strong password rules make this low risk.
+- Design notes (A06), not findings: any user can add anyone to a group without consent; display names and usernames aren't unique, so impersonation in the user list relies on key pinning and the "Security key changed" dialog.
 
 ## 2026-12-04 — #32 post-quantum hybrid for every public-key operation (code + tests, not applied, deployed or shipped)
 

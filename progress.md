@@ -1,5 +1,13 @@
 # Progress Log
 
+## 2026-12-18: status review, #163, Strix emails, OWASP skill and review
+- State: PQC hybrid (#184) and perf #150-#153 (#185-#188) are merged to `main`, as are the older security branches (SEC-22/23/31, attachment encryption, key pinning, HKDF). 29 GitHub issues open.
+- #163: done (source and Gradle-merged manifest both have `allowBackup="false"`); GitHub issue still open.
+- Strix emails come from the `strix-security` GitHub App, not the repo; the user has to uninstall it at github.com/settings/installations.
+- New project skill `.claude/skills/owasp-top-10-review/` (SKILL.md, references/categories.md, references/probes.md, scripts/local-accounts.sh): OWASP Top 10:2025 review by Claude without Strix, local Supabase only.
+- Ran it: all `20261205*` migrations applied locally (`supabase migration up --local`), buckets created locally, functions served locally. Results in security-scan.md (2026-12-18): #33 Medium (any account can list/download all storage objects), #34-#36 Low, #37-#38 Info; #25 confirmed. pgTAP 186/186, Jest 246/246. Nothing fixed or committed. security-scan.md is tracked and the repo is public.
+- #33 fixed in code on branch `security/33-storage-read-members` (not committed): migration `20261218000000_storage_read_members.sql` (storage reads: uploader, profile pictures, or conversation members) and 11 read checks in `storage_rls.test.sql` (6 fail on the old policy). Applied locally; pgTAP 195/195; Storage API replay confirms the exploit is closed and app paths still work.
+
 ## 2026-12-04: #153 chat list search (branch `perf/153-chat-search-renders`, not pushed)
 - `Chat.tsx`: `SearchBar` component owns the input text and passes it up after 150 ms (Cancel clears at once); filtered users/rooms are `useMemo`s instead of effect + state (also dropped the now-redundant `setFilteredChatRooms` in delete). Row memo skipped: the debounce already keeps rows from rendering per key.
 - ChatListScreen perf test waits for the filter to apply, so the deferred render is measured. Reassure vs main (same scenario): typing 1332.5 ms/16 renders -> 207.9 ms/9.3. Jest 246/246. Not checked on a device; the Flashlight `search-typing` flow will see results 150 ms later.
