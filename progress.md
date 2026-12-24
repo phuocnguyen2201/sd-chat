@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-24: architecture diagram
+- Added `documentation/architecture/architecture.png` (and the editable `architecture.svg`): app, Supabase and the Raspberry Pi vault, with essential and non-essential data in each. Not committed.
+
+## 2026-12-24: humanizer skill
+- Installed `blader/humanizer` 5.0.2 (MIT) as a project skill in `.claude/skills/humanizer/` with `npx skills add blader/humanizer -s humanizer -a claude-code -p --copy`; recorded in `skills-lock.json` (the CLI also upgraded that file from lock version 1 to 2 and rehashed the other entries). Not committed.
+
 ## 2026-12-18: status review, #163, Strix emails, OWASP skill and review
 - State: PQC hybrid (#184) and perf #150-#153 (#185-#188) are merged to `main`, as are the older security branches (SEC-22/23/31, attachment encryption, key pinning, HKDF). 29 GitHub issues open.
 - #163: done (source and Gradle-merged manifest both have `allowBackup="false"`); GitHub issue still open.

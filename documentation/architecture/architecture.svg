@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1340" width="1680" height="1340" font-family="Helvetica Neue, Helvetica, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1b2430"/></marker></defs><rect width="1680" height="1340" fill="#fff"/><text x="40" y="56" font-size="30" font-weight="700" fill="#1b2430" text-anchor="start">SD Chat: where data lives</text>
+<text x="40" y="84" font-size="16" font-weight="400" fill="#5b6675" text-anchor="start">The app encrypts message text and files before upload. Supabase runs the chat. The Raspberry Pi keeps only the key backup.</text>
+<rect x="40" y="106" width="26" height="20" rx="5" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="76" y="121" font-size="14.5" font-weight="400" fill="#1b2430" text-anchor="start">Essential: lost for good if this store is lost with no other copy</text>
+<rect x="560" y="106" width="26" height="20" rx="5" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="596" y="121" font-size="14.5" font-weight="400" fill="#1b2430" text-anchor="start">Non-essential: can be rebuilt, or the app works without it</text>
+<g transform="translate(0,58)">
+<rect x="20" y="300" width="8" height="44" rx="3" fill="#2b323c" stroke="#2b323c" stroke-width="1.5" />
+<rect x="20" y="366" width="8" height="78" rx="3" fill="#2b323c" stroke="#2b323c" stroke-width="1.5" />
+<rect x="20" y="458" width="8" height="78" rx="3" fill="#2b323c" stroke="#2b323c" stroke-width="1.5" />
+<rect x="436" y="390" width="8" height="120" rx="3" fill="#2b323c" stroke="#2b323c" stroke-width="1.5" />
+<rect x="24" y="150" width="416" height="1030" rx="62" fill="#161b22" stroke="#3a434f" stroke-width="3" />
+<rect x="38" y="164" width="388" height="1002" rx="50" fill="#ffffff" stroke="#ffffff" stroke-width="1.5" />
+<rect x="180" y="178" width="104" height="28" rx="14" fill="#161b22" stroke="#161b22" stroke-width="1.5" />
+<text x="80" y="199" font-size="15" font-weight="700" fill="#1b2430" text-anchor="start">9:41</text>
+<rect x="330" y="195" width="4" height="5" rx="1" fill="#1b2430" stroke="#1b2430" stroke-width="0" />
+<rect x="336" y="192" width="4" height="8" rx="1" fill="#1b2430" stroke="#1b2430" stroke-width="0" />
+<rect x="342" y="189" width="4" height="11" rx="1" fill="#1b2430" stroke="#1b2430" stroke-width="0" />
+<rect x="348" y="186" width="4" height="14" rx="1" fill="#1b2430" stroke="#1b2430" stroke-width="0" />
+<rect x="362" y="187" width="26" height="13" rx="4" fill="none" stroke="#1b2430" stroke-width="1.5" />
+<rect x="365" y="190" width="18" height="7" rx="2" fill="#1b2430" stroke="#1b2430" stroke-width="0" />
+<rect x="390" y="191" width="2.5" height="5" rx="1" fill="#1b2430" stroke="#1b2430" stroke-width="0" />
+<text x="64" y="256" font-size="24" font-weight="700" fill="#1b2430" text-anchor="start">App</text>
+<text x="64" y="279" font-size="14" font-weight="400" fill="#5b6675" text-anchor="start">React Native + Expo, on the phone</text>
+<text x="64" y="326" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="start">Essential</text>
+<rect x="64" y="338" width="336" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="77" y="359" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Identity private key</text>
+<text x="77" y="377" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Phone’s secure storage; opens everything else</text>
+<text x="64" y="436" font-size="14" font-weight="700" fill="#5b6675" text-anchor="start">Non-essential</text>
+<rect x="64" y="448" width="336" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="77" y="469" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Conversation keys</text>
+<text x="77" y="487" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Unlocked again from the database copies</text>
+<rect x="64" y="512" width="336" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="77" y="533" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Login session</text>
+<text x="77" y="551" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Stored encrypted; sign in again if lost</text>
+<rect x="64" y="576" width="336" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="77" y="597" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Chat list cache</text>
+<text x="77" y="615" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Rebuilt when the app loads</text>
+<rect x="64" y="640" width="336" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="77" y="661" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Theme, PIN and fingerprint settings</text>
+<text x="77" y="679" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Set again on a new phone</text>
+<rect x="50" y="924" width="364" height="204" rx="22" fill="#f1f4f7" stroke="#f1f4f7" stroke-width="1.5" />
+<text x="70" y="954" font-size="15" font-weight="700" fill="#1b2430" text-anchor="start">If the phone is lost</text>
+<text x="70" y="980" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">1. Sign in on a new phone.</text>
+<text x="70" y="1002" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">2. Get the identity key back: pair with</text>
+<text x="88" y="1024" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">another device, or fetch the Pi backup</text>
+<text x="88" y="1046" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">and enter the recovery passphrase.</text>
+<text x="70" y="1068" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">3. The identity key unlocks the</text>
+<text x="88" y="1090" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">conversation keys, which open the</text>
+<text x="88" y="1112" font-size="14" font-weight="400" fill="#1b2430" text-anchor="start">messages and files.</text>
+<rect x="167" y="1148" width="130" height="5" rx="2.5" fill="#161b22" stroke="#161b22" stroke-width="0" />
+</g>
+<rect x="660" y="150" width="980" height="866" rx="14" fill="#c9f2dc" stroke="#3ecf8e" stroke-width="2.5" />
+<text x="682" y="186" font-size="24" font-weight="700" fill="#0c5a39" text-anchor="start">Supabase</text>
+<text x="802" y="186" font-size="14" font-weight="400" fill="#0c5a39" text-anchor="start">cloud</text>
+<path d="M682,216 Q682,206 692,206 H862 Q870,206 875,212 L888,230 H1608 Q1618,230 1618,240 V380 Q1618,390 1608,390 H692 Q682,390 682,380z" fill="#fff" stroke="#24a56c" stroke-width="2" stroke-linejoin="round" />
+<text x="702" y="250" font-size="18" font-weight="700" fill="#1b2430" text-anchor="start">Storage</text>
+<text x="776" y="250" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="start">Images and files</text>
+<text x="712" y="296" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="start">Essential</text>
+<text x="1312" y="296" font-size="14" font-weight="700" fill="#5b6675" text-anchor="start">Non-essential</text>
+<path d="M712,306 H976 L992,322 V362 H712z" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M976,306 V322 H992z" fill="#fff" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round" />
+<text x="725" y="330" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Chat images</text>
+<text x="725" y="348" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Encrypted; bucket “photo-box”</text>
+<path d="M1007,306 H1271 L1287,322 V362 H1007z" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1271,306 V322 H1287z" fill="#fff" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round" />
+<text x="1020" y="330" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Chat files</text>
+<text x="1020" y="348" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Encrypted; bucket “paper-box”</text>
+<path d="M1312,306 H1576 L1592,322 V362 H1312z" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M1576,306 V322 H1592z" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-linejoin="round" />
+<text x="1325" y="330" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Profile pictures</text>
+<text x="1325" y="348" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Bucket “face-box”</text>
+<path d="M682,436 V772 A468,26 0 0 0 1618,772 V436" fill="#fff" stroke="#24a56c" stroke-width="2" stroke-linejoin="round" />
+<ellipse cx="1150" cy="436" rx="468" ry="26" fill="#e6f9ef" stroke="#24a56c" stroke-width="2"/>
+<text x="712" y="494" font-size="18" font-weight="700" fill="#1b2430" text-anchor="start">Database</text>
+<text x="800" y="494" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="start">Each user can reach only their own chats</text>
+<text x="712" y="530" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="start">Essential</text>
+<text x="1312" y="530" font-size="14" font-weight="700" fill="#5b6675" text-anchor="start">Non-essential</text>
+<rect x="712" y="540" width="280" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="725" y="561" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Messages</text>
+<text x="725" y="579" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Encrypted text</text>
+<rect x="1007" y="540" width="280" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="1020" y="561" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Locked conversation keys</text>
+<text x="1020" y="579" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Only members can unlock them</text>
+<rect x="712" y="598" width="280" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="725" y="619" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Accounts and profiles</text>
+<text x="725" y="637" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Who each user is</text>
+<rect x="1007" y="598" width="280" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="1020" y="619" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Conversations and members</text>
+<text x="1020" y="637" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Who is in which chat</text>
+<rect x="712" y="656" width="280" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="725" y="677" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">File records</text>
+<text x="725" y="695" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Link a message to its file</text>
+<rect x="1007" y="656" width="280" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="1020" y="677" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Key backup settings</text>
+<text x="1020" y="695" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">Needed to open the Pi backup</text>
+<rect x="1312" y="540" width="280" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1325" y="561" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Reactions</text>
+<text x="1325" y="579" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Emoji on messages</text>
+<rect x="1312" y="598" width="280" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1325" y="619" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Notification and device list</text>
+<text x="1325" y="637" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Registered again by the app</text>
+<rect x="1312" y="656" width="280" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1325" y="677" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Pairing requests</text>
+<text x="1325" y="695" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Short-lived</text>
+<text x="1150" y="744" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">The server never holds an unlocked conversation key or identity key.</text>
+<polyline points="1150,799 1150,840" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)"  />
+<text x="1164" y="824" font-size="13.5" font-weight="400" fill="#1b2430" text-anchor="start">new message triggers a notification</text>
+<path d="M682,920 L728,842 H1572 L1618,920 L1572,998 H728z" fill="#fff" stroke="#24a56c" stroke-width="2" stroke-linejoin="round" />
+<path d="M751.45,856 L742,869.65 L749.35,869.65 L746.2,881.2 L757.75,865.45 L750.4,865.45 L754.6,856z" fill="#f5b301" stroke="#b27f00" stroke-width="1" stroke-linejoin="round" />
+<text x="766" y="875" font-size="18" font-weight="700" fill="#1b2430" text-anchor="start">Edge Functions</text>
+<text x="906" y="875" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="start">Serverless code; stores nothing itself</text>
+<path d="M742,931.0 L758,900 H990 L1006,931.0 L990,962 H758z" fill="#eef1f5" stroke="#aab4c0" stroke-width="1.5" stroke-linejoin="round" />
+<path d="M765.75,910 L759,919.75 L764.25,919.75 L762.0,928.0 L770.25,916.75 L765.0,916.75 L768.0,910z" fill="#f5b301" stroke="#b27f00" stroke-width="1" stroke-linejoin="round" />
+<text x="776" y="925" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">ring-bell</text>
+<text x="762" y="946" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Notifies the recipient</text>
+<path d="M1018,931.0 L1034,900 H1266 L1282,931.0 L1266,962 H1034z" fill="#eef1f5" stroke="#aab4c0" stroke-width="1.5" stroke-linejoin="round" />
+<path d="M1041.75,910 L1035,919.75 L1040.25,919.75 L1038.0,928.0 L1046.25,916.75 L1041.0,916.75 L1044.0,910z" fill="#f5b301" stroke="#b27f00" stroke-width="1" stroke-linejoin="round" />
+<text x="1052" y="925" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">hand-over</text>
+<text x="1038" y="946" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Passes a sealed key to a new device</text>
+<path d="M1294,931.0 L1310,900 H1542 L1558,931.0 L1542,962 H1310z" fill="#eef1f5" stroke="#aab4c0" stroke-width="1.5" stroke-linejoin="round" />
+<path d="M1317.75,910 L1311,919.75 L1316.25,919.75 L1314.0,928.0 L1322.25,916.75 L1317.0,916.75 L1320.0,910z" fill="#f5b301" stroke="#b27f00" stroke-width="1" stroke-linejoin="round" />
+<text x="1328" y="925" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">say-goodbye</text>
+<text x="1314" y="946" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Removes the account</text>
+<rect x="660" y="1056" width="980" height="240" rx="14" fill="#e9ebee" stroke="#aeb5be" stroke-width="2.5" />
+<g transform="translate(700,1084)"><path d="M0,-9 C-3,-18 -13,-19 -17,-15 C-14,-8 -7,-6 0,-7 C7,-6 14,-8 17,-15 C13,-19 3,-18 0,-9z" fill="#4c9a2a" stroke="#2f6b17" stroke-width="1"/><circle cx="-9" cy="-2" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="0" cy="-3" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="9" cy="-2" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="-11" cy="5" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="-4" cy="5" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="4" cy="5" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="11" cy="5" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="-7" cy="12" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="0" cy="12" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="7" cy="12" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/><circle cx="0" cy="18" r="5.3" fill="#c51a4a" stroke="#8f0f33" stroke-width="1"/></g>
+<text x="728" y="1093" font-size="24" font-weight="700" fill="#1b2430" text-anchor="start">Raspberry Pi</text>
+<text x="884" y="1093" font-size="14" font-weight="400" fill="#5b6675" text-anchor="start">on-premise key vault, optional for each user</text>
+<rect x="682" y="1114" width="200" height="54" rx="7" fill="#fff" stroke="#c9d0d9" stroke-width="1.5" />
+<text x="782.0" y="1136" font-size="14.5" font-weight="600" fill="#1b2430" text-anchor="middle">Secure tunnel</text>
+<text x="782.0" y="1155" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="middle">The only way in</text>
+<rect x="927" y="1114" width="200" height="54" rx="7" fill="#fff" stroke="#c9d0d9" stroke-width="1.5" />
+<text x="1027.0" y="1136" font-size="14.5" font-weight="600" fill="#1b2430" text-anchor="middle">Gateway</text>
+<text x="1027.0" y="1155" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="middle">Filters traffic</text>
+<rect x="1172" y="1114" width="200" height="54" rx="7" fill="#fff" stroke="#c9d0d9" stroke-width="1.5" />
+<text x="1272.0" y="1136" font-size="14.5" font-weight="600" fill="#1b2430" text-anchor="middle">Vault service</text>
+<text x="1272.0" y="1155" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="middle">Checks who is asking</text>
+<rect x="1417" y="1114" width="201" height="54" rx="7" fill="#fff" stroke="#c9d0d9" stroke-width="1.5" />
+<text x="1517.5" y="1136" font-size="14.5" font-weight="600" fill="#1b2430" text-anchor="middle">Local disk</text>
+<text x="1517.5" y="1155" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="middle">Keeps the sealed key</text>
+<polyline points="884,1141 924,1141" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)"  />
+<polyline points="1129,1141 1169,1141" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)"  />
+<polyline points="1374,1141 1414,1141" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)"  />
+<text x="682" y="1200" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="start">Essential</text>
+<rect x="682" y="1210" width="440" height="50" rx="7" fill="#e3ecff" stroke="#1d4ed8" stroke-width="1.6" />
+<text x="695" y="1231" font-size="15" font-weight="600" fill="#1d4ed8" text-anchor="start">Sealed identity key</text>
+<text x="695" y="1249" font-size="12.5" font-weight="400" fill="#1b2430" text-anchor="start">The Pi can’t open it</text>
+<text x="1172" y="1200" font-size="14" font-weight="700" fill="#5b6675" text-anchor="start">Non-essential</text>
+<rect x="1172" y="1210" width="446" height="50" rx="7" fill="#fff" stroke="#8d98a6" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1185" y="1231" font-size="15" font-weight="600" fill="#1b2430" text-anchor="start">Login check cache</text>
+<text x="1185" y="1249" font-size="12.5" font-weight="400" fill="#5b6675" text-anchor="start">Refreshed automatically</text>
+<text x="682" y="1283" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="start">Users can make a new backup from any phone that still has the key.</text>
+<polyline points="449,336 678,336" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)" />
+<text x="563" y="304" font-size="13.5" font-weight="600" fill="#1b2430" text-anchor="middle">Upload and download</text>
+<text x="563" y="321" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">encrypted files</text>
+<polyline points="449,610 678,610" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)" />
+<text x="563" y="561" font-size="13.5" font-weight="600" fill="#1b2430" text-anchor="middle">Read and write</text>
+<text x="563" y="578" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">encrypted messages,</text>
+<text x="563" y="595" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">live updates</text>
+<polyline points="449,900 688,900" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)"  />
+<text x="563" y="868" font-size="13.5" font-weight="600" fill="#1b2430" text-anchor="middle">Call a function</text>
+<text x="563" y="885" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">pairing, account deletion</text>
+<polyline points="692,946 449,946" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)"  stroke-dasharray="6 5"/>
+<text x="563" y="969" font-size="13.5" font-weight="600" fill="#1b2430" text-anchor="middle">Push notification</text>
+<text x="563" y="986" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">to the phone</text>
+<polyline points="449,1141 678,1141" fill="none" stroke="#1b2430" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)" />
+<text x="563" y="1092" font-size="13.5" font-weight="600" fill="#1b2430" text-anchor="middle">Back up or recover</text>
+<text x="563" y="1109" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">the sealed identity</text>
+<text x="563" y="1126" font-size="13.5" font-weight="400" fill="#5b6675" text-anchor="middle">key</text>
+<text x="1640" y="1322" font-size="13" font-weight="400" fill="#5b6675" text-anchor="end">Bucket and function names are made up.</text></svg>
