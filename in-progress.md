@@ -1,5 +1,13 @@
 # In Progress / Open Items
 
+## Key recovery Back fix (2026-12-27): code + test done, device check pending
+1. On a device without the key: recover with the passphrase, open Chats, press Back: the app should close, not show the 3 options. Same after QR pairing.
+2. After login, press Skip on Enable Biometric, then Back from the chats: the app should close, not show Enable Biometric again.
+
+## Login error dialog (2026-12-27): fixed, not committed
+1. Log in with a correct password right after a failed attempt, and run `maestro/login-errors.yaml` (it clears app state, including the device's private key).
+2. Not fixed: in `signInAsync`, a failed login while another account is signed in turns off that account's pushes and doesn't turn them back on (the saved-account password box does).
+
 ## OWASP review findings (2026-12-18): found, not fixed
 0. **The repo is public and security-scan.md is tracked.** Decide before committing the 2026-12-18 entry (it has a working PoC for #33).
 1. #33 (Medium): fix written and tested locally on branch `security/33-storage-read-members` (uncommitted). Next: commit and open a PR, then `supabase db push` (applies `20261218000000_storage_read_members.sql`); on a device check that chat images, files, profile pictures and a group avatar still show. Then re-encrypt or delete the legacy plaintext attachments on the live project.

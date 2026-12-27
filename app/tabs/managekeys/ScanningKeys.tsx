@@ -24,6 +24,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { VStack } from '@/components/ui/vstack';
 import { AlertDialogBody } from '@/components/ui/alert-dialog';
 import { deleteAccountAndLocalData } from '@/utility/account/deleteAccount';
+import { finishKeyRecovery } from '@/utility/securedMessage/IdentityKeyGuard';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
 import { DevicePairing, PairingVersionError, isPairDataPayload } from '@/utility/securedMessage/DevicePairing';
 import { LocalPairingCode } from '@/utility/securedMessage/LocalPairingCode';
@@ -287,14 +288,14 @@ export default function ScanningKeys() {
 
                 {phase === 'done' && (
                     <Box style={{ width: '100%' }}>
-                        <AlertDialog isOpen={phase === 'done'} onClose={() => setPhase('scan')}>
+                        <AlertDialog isOpen={phase === 'done'} onClose={finishKeyRecovery}>
                             <AlertDialogBackdrop />
                             <AlertDialogContent>
                             <AlertDialogHeader>
                                 <Heading size="lg">
                                     Scan completed
                                 </Heading>
-                                <AlertDialogCloseButton onPress={() => setPhase('scan')}>
+                                <AlertDialogCloseButton onPress={finishKeyRecovery}>
                                     <Icon as={CloseIcon} />
                                 </AlertDialogCloseButton>
                             </AlertDialogHeader>
@@ -303,7 +304,7 @@ export default function ScanningKeys() {
                                 variant="outline"
                                 action="secondary"
                                 size="sm"
-                                onPress={() => router.replace({pathname:'/tabs/(tabs)/Settings'})}
+                                onPress={finishKeyRecovery}
                                 >
                                 <ButtonText>Ok</ButtonText>
                                 </Button>

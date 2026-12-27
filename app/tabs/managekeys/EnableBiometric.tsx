@@ -52,7 +52,7 @@ export default function EnableBiometric() {
         if(skip !== 'true'){
             await AsyncStorage.setItem(Const.SKIP+user?.id, 'true')
         }
-        router.push({pathname: '/tabs/(tabs)/Chat'})
+        router.replace('/tabs/(tabs)/Chat')
     }
 
     const dialogRef = {

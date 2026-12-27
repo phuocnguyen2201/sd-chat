@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-27: Back from chat no longer returns to key recovery
+- `replace` left ScanningKeys (the 3 options) under the chats. New `finishKeyRecovery()` in `IdentityKeyGuard.ts` clears the stack first; used by RecoverKey and by every exit of ScanningKeys' "Scan completed" dialog. `FinishKeyRecovery.test.tsx` runs the real router (fails with the old `replace`); Jest now transforms `standard-navigation` for it. `EnableBiometric` Skip had the same bug: `push` is now `replace`. Not checked on a device. Not committed.
+
+## 2026-12-27: login error dialog not shown twice
+- `app/login.tsx`: the dialog opened from an effect on `message`, so the same error twice in a row showed nothing and Login looked dead. `setMessage` now opens the dialog itself. Reproduced and confirmed on the Android emulator (3 identical failures, 3 dialogs). Jest 246/246. `maestro/login-errors.yaml` has a repeat-failure step (not run). Not committed.
+
 ## 2026-12-24: architecture diagram
 - Added `documentation/architecture/architecture.png` (and the editable `architecture.svg`): app, Supabase and the Raspberry Pi vault, with essential and non-essential data in each. Not committed.
 

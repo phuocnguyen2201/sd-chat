@@ -14,7 +14,7 @@
    - Anything that isn't `pair_data` is refused.
    - `DevicePairing.openFromPeer()` decrypts it with the one-time secret. A QR sealed for another device fails with "made for a different device". An expired one sends the user back to enter a new code.
 3. `importKeysToNewDevice()` validates: a session exists, the payload's `userId` matches the signed-in user, and `validTime` hasn't passed.
-4. On success, restores the private key via `MessageEncryption.setPrivateKey()` and stores any conversation keys not already present via `ConversationKeyManager`, then shows the `done` completion dialog (`Ok` returns to Settings).
+4. On success, restores the private key via `MessageEncryption.setPrivateKey()` and stores any conversation keys not already present via `ConversationKeyManager`, then shows the `done` completion dialog (`Ok`, the X and Back all go to Settings through `finishKeyRecovery()`, which clears the recovery screens so Back can't return to them).
 
 ## The way out when there is nothing to scan
 

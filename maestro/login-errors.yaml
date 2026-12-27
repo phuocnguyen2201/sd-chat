@@ -91,5 +91,12 @@ appId: com.phuocng23000.sdchat
     visible: "Invalid login credentials"
     timeout: 15000
 - tapOn: "Cancel"
+- assertNotVisible: "Invalid login credentials"
+# The same error again must show the dialog again
+- tapOn: "Login"
+- extendedWaitUntil:
+    visible: "Invalid login credentials"
+    timeout: 15000
+- tapOn: "Cancel"
 - assertVisible: "Authentication.*"
 - assertNotVisible: "Chat.*"

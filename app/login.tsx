@@ -43,7 +43,7 @@ const SIGN_UP_SENT_MESSAGE =
 export default function Login() {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
-  const [message, setMessage] = useState<string>('');
+  const [message, setMessageText] = useState<string>('');
   const [showPassword, setShowPassword] = useState(false);
   const [showAlertDialog, setShowAlertDialog] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -210,6 +210,12 @@ export default function Login() {
 
   const handleClose = () => setShowAlertDialog(false);
 
+  // Opens the dialog itself: an effect on `message` misses the same error twice in a row.
+  const setMessage = (text: string) => {
+    setMessageText(text);
+    setShowAlertDialog(true);
+  };
+
   const handleState = () => {
     setShowPassword((showState) => {
       return !showState;
@@ -333,12 +339,6 @@ export default function Login() {
     const timer = setTimeout(() => setResendCooldown((s) => s - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendCooldown]);
-
-  useEffect(() => {
-    if (message) {
-      setShowAlertDialog(true);
-    }
-  }, [message]);
 
   return (
     <Box className="flex-1 bg-background-900 h-[100vh]">

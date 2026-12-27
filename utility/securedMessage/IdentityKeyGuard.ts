@@ -29,3 +29,14 @@ export function routeToKeyRecovery(state: Exclude<IdentityKeyState, 'ok'>): void
     params: { recovery: '1' },
   });
 }
+
+/**
+ * Leave key recovery / pairing once the key is on this device.
+ *
+ * `replace` alone only swaps the top screen, so Back from the chats would
+ * return to the recovery options underneath. Clear those first.
+ */
+export function finishKeyRecovery(): void {
+  if (router.canDismiss()) router.dismissAll();
+  router.replace('/tabs/(tabs)/Settings');
+}

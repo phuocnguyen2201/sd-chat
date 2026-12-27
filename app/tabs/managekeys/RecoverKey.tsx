@@ -10,6 +10,7 @@ import { EyeIcon, EyeOffIcon } from '@/components/ui/icon';
 import { Spinner } from '@/components/ui/spinner';
 import { VStack } from '@/components/ui/vstack';
 import { router } from 'expo-router';
+import { finishKeyRecovery } from '@/utility/securedMessage/IdentityKeyGuard';
 import {
     recoverIdentityKey,
     NoBackupFoundError,
@@ -82,7 +83,7 @@ export default function RecoverKey() {
         try {
             await recoverIdentityKey(passphrase);
             setPassphrase('');
-            router.replace({ pathname: '/tabs/(tabs)/Settings' });
+            finishKeyRecovery();
             Alert.alert(
                 'Key recovered',
                 'This device can read your messages again. Conversations open as you visit them.'

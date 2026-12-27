@@ -11,7 +11,7 @@ Reached from `ScanningKeys` ("Recover from backup"), which is where `Bootstrap` 
 1. The user enters their recovery passphrase. It never leaves the device.
 2. `recoverIdentityKey(passphrase)` reads the scrypt parameters and nonce from `key_backups`, fetches the ciphertext from the vault, derives the sealing key, and opens the blob.
 3. The recovered secret key is derived back to a public key and compared against `profiles.public_key` **before anything is written**. A mismatch aborts.
-4. On success, `MessageEncryption.setPrivateKey()` installs the key, this install is registered in `devices` and marked `synced_key` via `DeviceIdentity`, and the user is sent to Settings.
+4. On success, `MessageEncryption.setPrivateKey()` installs the key, this install is registered in `devices` and marked `synced_key` via `DeviceIdentity`, and `finishKeyRecovery()` clears the recovery screens from the stack and opens Settings, so Back can't return to them.
 
 A full-screen modal covers step 2, which takes a few seconds — scrypt is slow by design.
 
