@@ -31,4 +31,3 @@ appId: com.phuocng23000.sdchat
     visible: ".*Android Simulator.*"
     timeout: 15000
 - assertVisible: { id: "message-input" }
-- assertVisible: { id: "send-button" }

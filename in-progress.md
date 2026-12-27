@@ -1,5 +1,13 @@
 # In Progress / Open Items
 
+## Performance (2026-12-27): measured, not done
+1. Sign and verify with `@noble/curves` Ed25519 instead of tweetnacl: in Node sign 3.06 -> 0.37 ms, verify 5.33 -> 1.49 ms, identical signatures. Keep tweetnacl for X25519 (noble was slower: 0.96 vs 0.58 ms).
+2. Attachments: keep the decrypted file (or the ciphertext) on disk; now it is downloaded and decrypted every time a message mounts.
+3. Chat list: `FlatList` instead of `ScrollView` + `map`, which draws every chat (92 ms for 50).
+4. A 10 MB attachment blocks the JS thread for about 200 ms in Node, longer on a phone.
+5. Opening a room loads its messages twice (mount and SUBSCRIBED).
+6. No runtime numbers (FPS, RAM, start time): Flashlight needs a release build. CryptoBench has not been run on a phone.
+
 ## Maestro (2026-12-27): flows fixed, CI still red
 1. CI cannot sign up: mail.tm returned no domains. Pick a replacement (a permanent confirmed CI account, or the Supabase admin API with a service key as a CI secret), then run `maestro-e2e.yml`.
 2. Not run on a device after the edits: sign-out, change-password, login. Also not run: login-ios, login-errors, change-display-name, backup-key, recover-key-from-backup, remembered-account, pairing-*, account creation and deletion, send-images, send-files.
@@ -608,3 +616,8 @@ See progress.md (2026-09-26). To verify on a new APK:
 
 ## CI job order in `maestro-e2e.yml` (2026-10-08)
 - `unit-test` has `needs: build` but doesn't use the APK. Proposed: drop it, and make `build` depend on `unit-test` so failing tests skip the APK build. Waiting on the user's decision.
+
+## Found 2026-12-28, not fixed
+- Web export fails: `expo-sqlite` needs `wasm` in Metro `assetExts` (`metro.config.js`).
+- `expo-doctor`: two versions of react-native-screens (4.25.2 and 4.28.0 under expo-router), `edgeToEdgeEnabled` no longer allowed in app.json, 10 packages behind SDK 56, Hermes memory regression (fixed in SDK 57).
+- Run a fresh native build after the package cleanup.

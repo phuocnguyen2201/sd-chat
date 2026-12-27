@@ -128,7 +128,9 @@ export default function EncryptedAttachment({
       cleanupRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEncrypted, conversationKey, file, message.id, message.content, message.nonce, message.wrapped_key, message.key_nonce, legacyUrl]);
+    // `!file`, not `file`: every reload of the chat makes a new object for the same file,
+    // and that would download and decrypt it again.
+  }, [isEncrypted, conversationKey, !file, message.id, message.content, message.nonce, message.wrapped_key, message.key_nonce, legacyUrl]);
 
   const uri = isEncrypted ? localUri : legacyUrl;
 

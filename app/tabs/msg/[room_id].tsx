@@ -1,11 +1,10 @@
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, type ReactNode } from 'react';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
-import { Input, InputField } from '@/components/ui/input';
 import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { HStack } from '@/components/ui/hstack';
 import { supabase } from '@/utility/connection';
-import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard } from 'react-native';
+import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -14,6 +13,10 @@ import ZoomImage from '@/components/ZoomImage';
 import EncryptedAttachment from '@/components/EncryptedAttachment';
 import ForwardIcon from 'lucide-react-native/dist/esm/icons/forward';
 import MoveRightIcon from 'lucide-react-native/dist/esm/icons/move-right';
+import ImageIcon from 'lucide-react-native/dist/esm/icons/image';
+import PaperclipIcon from 'lucide-react-native/dist/esm/icons/paperclip';
+import SmileIcon from 'lucide-react-native/dist/esm/icons/smile';
+import SendIcon from 'lucide-react-native/dist/esm/icons/send-horizontal';
 import { Icon } from '@/components/ui/icon';
 import { useSession } from '@/utility/session/SessionProvider';
 import { MessageEncryption } from '@/utility/securedMessage/secured';
@@ -54,7 +57,6 @@ import { Files, Message } from '@/utility/types/supabse';
  * No conversationKey passed through navigation params.
  */
 export default function ChatScreen() {
-  const insets = useSafeAreaInsets();
   const { conversation_id, displayName: displayNameParam } = useLocalSearchParams<{
     conversation_id?: string;
     displayName?: string;
@@ -959,12 +961,8 @@ export default function ChatScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={'padding'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 80}
-      style={{ flex: 1 }}
-    >
-      <Box className={`relative flex-1 px-4 md:px-6 lg:px-8`} style={{ paddingTop: insets.top }}>
+    <KeyboardSpace>
+      <Box className="relative flex-1" style={{ backgroundColor: isDarkMode === 'dark' ? '#000' : '#F4F6FB' }}>
         {messages.length === 0 ? (
           <Box className="flex-1 items-center mt-12">
             <Text className="text-gray-400 text-center">
@@ -977,10 +975,9 @@ export default function ChatScreen() {
             inverted
             keyExtractor={(m, index) => m.id ?? String(index)}
             style={{ flex: 1 }}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12 }}
+            // Inverted, so flex-end is the top: a short chat starts under the header.
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16, paddingVertical: 12 }}
             keyboardShouldPersistTaps="handled"
-            // Inverted: the header sits at the bottom, under the composer.
-            ListHeaderComponent={<View style={{ height: 140 }} />}
             renderItem={({ item: m, index }) => {
               const isCurrentUser = m.sender_id === userId;
               // Check if the previous message is from the same sender
@@ -1011,7 +1008,8 @@ export default function ChatScreen() {
                   
                   {/* active message want to reaction or delete */}
                   {showReaction && activeMessage == m.id && (
-                        <View onStartShouldSetResponder={() => true}
+                        <View style={{ alignSelf: isCurrentUser ? 'flex-end' : 'flex-start' }}
+                              onStartShouldSetResponder={() => true}
                               onResponderTerminationRequest={() => false}
                               onTouchEnd={(e) => { e.stopPropagation() }}>
                         <MessageAction 
@@ -1051,7 +1049,7 @@ export default function ChatScreen() {
                       className={`max-w-xs px-3 py-2 rounded-2xl ${
                         isCurrentUser
                           ? 'bg-blue-500 rounded-br-none'
-                          : 'bg-gray-200 rounded-bl-none'
+                          : `rounded-bl-none ${isDarkMode === 'dark' ? 'bg-gray-200' : 'bg-white border border-gray-200'}`
                       }`}> 
                       {m.is_forward ? <Text><Icon as={ForwardIcon} size="md" className={`${isCurrentUser? 'text-white': 'text-gray-700'}`} /></Text> : null}
                       {renderMessageContent(m, url, data, isCurrentUser)}
@@ -1168,7 +1166,7 @@ export default function ChatScreen() {
           onForward = {(_message, recipientIds) => handleForwardMessage(recipientIds)}
           messagePreview = {getMessagePreview()}
         /> 
-        {/* Input Bar - Fixed above keyboard */}
+        {/* Input Bar */}
         <Composer
           editing={editing}
           onCancelEdit={cancelEditing}
@@ -1180,6 +1178,36 @@ export default function ChatScreen() {
           isDarkMode={isDarkMode === 'dark'}
         />
       </Box>
+    </KeyboardSpace>
+  );
+}
+
+/**
+ * Lifts the screen above the keyboard. On Android KeyboardAvoidingView keeps
+ * some padding after the keyboard hides, so it is off while there is none.
+ * Its own component, so opening the keyboard does not re-render the messages.
+ */
+function KeyboardSpace({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState(() => !!Keyboard.isVisible());
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  return (
+    <KeyboardAvoidingView
+      behavior="padding"
+      enabled={Platform.OS === 'ios' || open}
+      // Header height, less the bottom inset the composer already leaves free.
+      keyboardVerticalOffset={insets.top + (Platform.OS === 'ios' ? 44 : 56) - insets.bottom}
+      style={{ flex: 1 }}
+    >
+      {children}
     </KeyboardAvoidingView>
   );
 }
@@ -1207,16 +1235,20 @@ function Composer({
   hasKey: boolean;
   isDarkMode: boolean;
 }) {
+  const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const [showEmojis, setShowEmojis] = useState(false);
   // Starting an edit loads that message's text; ending one clears the draft.
   useEffect(() => {
     setText(editing?.text ?? '');
   }, [editing]);
 
-  const canSend = !!text.trim() && !loading && hasKey;
+  const hasText = !!text.trim();
+  const canSend = hasText && !loading && hasKey;
+  const iconColor = isDarkMode ? '#f5f5f5' : '#262626';
 
   return (
-    <Box className={`absolute left-0 right-0 bottom-5 p-3 ${isDarkMode ? 'bg-black border-white' : 'bg-white border-gray-200'} border-t `}>
+    <Box className="px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
       {editing && (
         <HStack space="sm" className="items-center justify-between mb-2 px-2">
           <Text className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-500'}`}>Editing message</Text>
@@ -1225,39 +1257,119 @@ function Composer({
           </Pressable>
         </HStack>
       )}
-      <HStack space="sm" className="items-center">
-        {/* Image Upload Button */}
-        <Pressable testID={automationLocatorsDataState.chatScreen.picturePickerButton} onPress={onPickImage} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800">
-          <Text className="text-lg">🖼️</Text>
-        </Pressable>
-
-        {/* File Upload Button */}
-        <Pressable testID={automationLocatorsDataState.chatScreen.filesPickerButton} onPress={onPickFile} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800">
-          <Text className="text-lg">📎</Text>
-        </Pressable>
-
-        <Input className="flex-1 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-          <InputField
-            testID={automationLocatorsDataState.chatScreen.messageInput}
-            className="text-black dark:text-white px-4"
-            value={text}
-            onChangeText={setText}
-            placeholder="Aa"
-            placeholderTextColor="#9CA3AF"
-          />
-        </Input>
-
+      <HStack
+        style={[composerStyles.pill, isDarkMode && composerStyles.pillDark]}
+      >
         <Pressable
-          testID={automationLocatorsDataState.chatScreen.sendButton}
-          onPress={async () => {
-            if (await onSend(text)) setText('');
-          }}
-          disabled={!canSend}
-          className={`p-2 rounded-full ${canSend ? 'bg-blue-500' : 'bg-gray-300'}`}
+          testID={automationLocatorsDataState.chatScreen.picturePickerButton}
+          accessibilityRole="button"
+          accessibilityLabel="Send a photo"
+          hitSlop={6}
+          onPress={onPickImage}
+          style={[composerStyles.button, composerStyles.blue]}
         >
-          <Text className={`text-lg ${isDarkMode ? 'text-black' : 'text-white'}  font-bold`}>{loading ? '...' : '➤'}</Text>
+          <Icon as={ImageIcon} size="md" style={{ color: '#fff' }} />
         </Pressable>
+
+        <TextInput
+          testID={automationLocatorsDataState.chatScreen.messageInput}
+          style={[composerStyles.input, { color: iconColor }]}
+          value={text}
+          onChangeText={setText}
+          onFocus={() => setShowEmojis(false)}
+          placeholder="Message..."
+          placeholderTextColor={isDarkMode ? '#a8a8a8' : '#737373'}
+          multiline
+        />
+
+        {loading ? (
+          <Box style={composerStyles.button}>
+            <ActivityIndicator size="small" color={iconColor} />
+          </Box>
+        ) : hasText ? (
+          <Pressable
+            testID={automationLocatorsDataState.chatScreen.sendButton}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            hitSlop={6}
+            onPress={async () => {
+              setShowEmojis(false);
+              if (await onSend(text)) setText('');
+            }}
+            disabled={!canSend}
+            style={[composerStyles.button, composerStyles.send, canSend && composerStyles.blue]}
+          >
+            <Icon as={SendIcon} size="md" style={{ color: '#fff' }} />
+          </Pressable>
+        ) : (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Emojis"
+              accessibilityState={{ expanded: showEmojis }}
+              hitSlop={{ top: 6, bottom: 6 }}
+              onPress={() => {
+                Keyboard.dismiss();
+                setShowEmojis(!showEmojis);
+              }}
+              style={composerStyles.button}
+            >
+              <Icon as={SmileIcon} size="md" style={{ color: iconColor }} />
+            </Pressable>
+            <Pressable
+              testID={automationLocatorsDataState.chatScreen.filesPickerButton}
+              accessibilityRole="button"
+              accessibilityLabel="Send a file"
+              hitSlop={{ top: 6, bottom: 6, right: 6 }}
+              onPress={onPickFile}
+              style={composerStyles.button}
+            >
+              <Icon as={PaperclipIcon} size="md" style={{ color: iconColor }} />
+            </Pressable>
+          </>
+        )}
       </HStack>
+      {showEmojis && (
+        <View style={composerStyles.emojis}>
+          {EMOJIS.map((emoji) => (
+            <Pressable
+              key={emoji}
+              accessibilityRole="button"
+              accessibilityLabel={emoji}
+              onPress={() => setText((t) => t + emoji)}
+              style={composerStyles.emoji}
+            >
+              <Text style={{ fontSize: 26, lineHeight: 34 }}>{emoji}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </Box>
   );
 }
+
+// shortcut: fixed set of common emojis, use a picker library if people want search or the full list.
+const EMOJIS = [
+  '😀', '😂', '🤣', '😊', '😍', '😘', '😎', '🤔',
+  '😢', '😭', '😡', '😱', '😴', '🥳', '🥺', '🙄',
+  '👍', '👎', '👏', '🙏', '💪', '👋', '👌', '🤝',
+  '❤️', '💔', '🔥', '🎉', '✨', '💯', '✅', '👀',
+];
+
+const composerStyles = StyleSheet.create({
+  emojis: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 8 },
+  emoji: { width: '12.5%', height: 48, alignItems: 'center', justifyContent: 'center' },
+  pill: {
+    alignItems: 'flex-end',
+    padding: 4,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#dbdbdb',
+    backgroundColor: '#fff',
+  },
+  pillDark: { borderColor: '#262626', backgroundColor: '#262626' },
+  button: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  blue: { backgroundColor: '#3b82f6' },
+  send: { width: 52, backgroundColor: '#9ca3af' },
+  input: { flex: 1, minHeight: 38, maxHeight: 120, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
+});

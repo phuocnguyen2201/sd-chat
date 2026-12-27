@@ -1,5 +1,17 @@
 # Progress Log
 
+## 2026-12-28: emoji button and unused packages
+- `[room_id].tsx`: emoji button beside the file button in the input bar (32 common emojis). Checked on device B in light mode; not in dark mode or on iOS.
+- Removed 12 unused packages from `package.json` (184 installed packages; no other version changed): @react-navigation/native, @rneui/themed, @stablelib/random, @supabase/auth-js, @gorhom/bottom-sheet, expo-network, tailwind-variants, @types/jest, @types/qrcode, react-test-renderer, webdriverio, baseline-browser-mapping. Deleted the unused `components/ui/bottomsheet`.
+- Keep even though our code never imports them: react-aria, react-stately, @react-aria/utils, dom-helpers (gluestack core loads them without declaring them), expo-system-ui (automatic dark mode on Android).
+- Jest 249/249, Android and iOS bundles build. No native rebuild done. Not committed.
+
+## 2026-12-27: chat screen redesign and performance pass
+- `[room_id].tsx`: soft light background (#F4F6FB, light mode only), white incoming bubbles, short chats start at the top, Instagram-style input bar (photo button, growing text box, emoji and file buttons that become Send while typing; the emoji button opens a panel of 32 common emojis). `KeyboardSpace` removes the gap Android left after the keyboard closed. `MessageAction.tsx`: new reaction panel. Maestro: three flows no longer expect Send on an empty box.
+- `EncryptedAttachment.tsx`: a chat reload no longer downloads and decrypts every attachment again (caused by the SUBSCRIBED reload added earlier today). Not checked on a chat with photos.
+- Checked on the emulator in both themes; send, edit and delete flows pass. Not checked on iOS.
+- Performance: Reassure render counts unchanged by the redesign (room 4 / 14 renders); room first paint 20 ms, chat list 92 ms (50 chats). Bundle 9,497,748 bytes (was 9,492,531). Not committed.
+
 ## 2026-12-27: Edit and Delete hidden on other people's messages
 - `[room_id].tsx` passes `onEdit` and `onDelete` only for your own messages; `MessageAction` hides the buttons without them. Checked on an emulator. Not committed.
 

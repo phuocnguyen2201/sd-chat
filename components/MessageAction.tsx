@@ -1,10 +1,8 @@
-import { View, Pressable, StyleSheet, Text as RNText } from "react-native";
-import { Text } from "@/components/ui/text";
+import { View, TouchableOpacity, StyleSheet, Text as RNText } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import ForwardIcon from "lucide-react-native/dist/esm/icons/forward";
 import Trash2Icon from "lucide-react-native/dist/esm/icons/trash-2";
 import EditIcon from "lucide-react-native/dist/esm/icons/square-pen";
-import { HStack } from "./ui/hstack";
 import { automationLocatorsDataState } from "@/constants/automationLocatorsDataState";
 type MessageActionProps = {
   readonly messageId: string;
@@ -19,12 +17,10 @@ type MessageActionProps = {
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "😡"];
 
 const ACTIONS = [
-  { id: "edit", icon: EditIcon, label: "Edit", color: "#4b5563", dark_color: '#fff', testID: automationLocatorsDataState.chatScreen.editMessageButton },
-  { id: "forward", icon: ForwardIcon, label: "Forward", color: "#4b5563", dark_color: '#fff', testID: automationLocatorsDataState.chatScreen.forwardMessageButton },
-  { id: "delete", icon: Trash2Icon, label: "Delete", color: "#ef4444", dark_color: '#fff', testID: automationLocatorsDataState.chatScreen.deleteMessageButton },
+  { id: "edit", icon: EditIcon, label: "Edit", testID: automationLocatorsDataState.chatScreen.editMessageButton },
+  { id: "forward", icon: ForwardIcon, label: "Forward", testID: automationLocatorsDataState.chatScreen.forwardMessageButton },
+  { id: "delete", icon: Trash2Icon, label: "Delete", testID: automationLocatorsDataState.chatScreen.deleteMessageButton },
 ];
-
-
 
 export function MessageAction({
   messageId,
@@ -48,22 +44,27 @@ export function MessageAction({
         break;
     }
   };
+  const textColor = isDarkMode ? "#f5f5f5" : "#262626";
+  const deleteColor = isDarkMode ? "#ff6b6b" : "#dc2626";
+
   return (
-    <View style = { isDarkMode ? styles.dark_contain: styles.container } >
-      
-      <HStack space="md" className="flex-wrap">
+    <View style={[styles.panel, isDarkMode && styles.panelDark]}>
+      <View style={styles.row}>
         {REACTIONS.map((emoji) => (
-          <Pressable
-            key = {emoji}
-            onPress = {() => onReaction?.(messageId, emoji)}
-            style = { styles.reaction }
+          <TouchableOpacity
+            key={emoji}
+            accessibilityRole="button"
+            onPress={() => onReaction?.(messageId, emoji)}
+            style={styles.reaction}
           >
-            <RNText style = {  isDarkMode? styles.dark_emoji:styles.emoji }>{ emoji }</RNText>
-          </Pressable>
+            <RNText style={styles.emoji}>{emoji}</RNText>
+          </TouchableOpacity>
         ))}
+      </View>
 
-        <View style = { styles.divider } />
+      <View style={[styles.divider, isDarkMode && styles.dividerDark]} />
 
+      <View style={styles.row}>
         {ACTIONS.map((action) => {
           // Edit (text only) and delete show only when the caller allows them
           if (action.id === "edit" && (msg_type !== "text" || !onEdit)) {
@@ -73,76 +74,72 @@ export function MessageAction({
             return null;
           }
 
+          const color = action.id === "delete" ? deleteColor : textColor;
           return (
-            <Pressable
-              key = { action.id }
-              testID = { action.testID }
-              onPress = {() => handleAction(action.id)}
-              style = { isDarkMode ? styles.dark_contain : styles.action}
-              disabled = {action.id === "forward" && !onForward}
+            <TouchableOpacity
+              key={action.id}
+              testID={action.testID}
+              accessibilityRole="button"
+              onPress={() => handleAction(action.id)}
+              style={styles.action}
+              disabled={action.id === "forward" && !onForward}
             >
-              <Icon
-                as = { action.icon }
-                size = "md"
-                style = {{ color: isDarkMode? action.dark_color: action.color }}
-              />
-              <Text
-                style = {{
-                  fontSize: 10,
-                  color: isDarkMode? action.dark_color: action.color,
-                  marginTop: 4,
-                  textAlign: "center",
-                }}
-              >
-                { action.label }
-              </Text>
-            </Pressable>
+              <Icon as={action.icon} size="md" style={{ color }} />
+              <RNText style={[styles.label, { color }]}>{action.label}</RNText>
+            </TouchableOpacity>
           );
         })}
-      </HStack>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  panel: {
     backgroundColor: "#fff",
-    padding: 8,
-    borderRadius: 24,
-    elevation: 5,
-    borderColor: "#030f3e",
-    alignItems: "center",
-    justifyContent: "center",
+    borderRadius: 22,
+    padding: 6,
+    marginVertical: 8,
+    elevation: 6,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
-  dark_contain:{
-    backgroundColor: "#303030",
-    padding: 8,
-    borderRadius: 24,
-    elevation: 5,
-    borderColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
+  panelDark: {
+    backgroundColor: "#262626",
+  },
+  row: {
+    flexDirection: "row",
   },
   reaction: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emoji: {
-    fontSize: 24,
-  },
-  dark_emoji:{
-    fontSize: 24,
-    textShadowColor: 'white',
-    textShadowRadius: 10,
+    fontSize: 26,
   },
   divider: {
-    width: 1,
-    height: 32,
-    backgroundColor: "#e5e7eb",
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#dbdbdb",
+    marginVertical: 4,
     marginHorizontal: 8,
   },
+  dividerDark: {
+    backgroundColor: "#4a4a4a",
+  },
   action: {
-    padding: 8,
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 16,
     alignItems: "center",
-    marginHorizontal: 4,
+    justifyContent: "center",
+  },
+  label: {
+    fontSize: 12,
+    marginTop: 4,
   },
 });
