@@ -9,7 +9,6 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Android Simulator"
 - assertVisible: { id: "message-input" }
 - assertVisible: { id: "send-button" }
-- tapOn: { id: "message-input" }
-- inputText: "Testing message"
-- tapOn: { id: "send-button" }
-- assertVisible: "Testing message"
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Testing message" }

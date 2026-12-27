@@ -65,8 +65,11 @@ export function MessageAction({
         <View style = { styles.divider } />
 
         {ACTIONS.map((action) => {
-          // Skip edit action if msg_type is not 'text'
-          if (action.id === "edit" && msg_type !== "text") {
+          // Edit (text only) and delete show only when the caller allows them
+          if (action.id === "edit" && (msg_type !== "text" || !onEdit)) {
+            return null;
+          }
+          if (action.id === "delete" && !onDelete) {
             return null;
           }
 
@@ -76,11 +79,7 @@ export function MessageAction({
               testID = { action.testID }
               onPress = {() => handleAction(action.id)}
               style = { isDarkMode ? styles.dark_contain : styles.action}
-              disabled = {
-                (action.id === "edit" && !onEdit) ||
-                (action.id === "forward" && !onForward) ||
-                (action.id === "delete" && !onDelete)
-              }
+              disabled = {action.id === "forward" && !onForward}
             >
               <Icon
                 as = { action.icon }

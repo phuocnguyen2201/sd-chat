@@ -5,7 +5,7 @@ import { Input, InputField } from '@/components/ui/input';
 import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { HStack } from '@/components/ui/hstack';
 import { supabase } from '@/utility/connection';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard } from 'react-native';
+import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -277,8 +277,11 @@ export default function ChatScreen() {
     if (!conversation_id) return;
 
     let isMounted = true;
+    // Inserts that land while a load is in flight: its result may not have them.
+    const arrived = new Set<string>();
 
     async function loadMessages() {
+      arrived.clear();
       try {
         const { data, error } = await supabase
           .rpc('get_messages_with_reactions', { convo_id: conversation_id })
@@ -290,7 +293,12 @@ export default function ChatScreen() {
         }
 
         if (isMounted && data) {
-          setMessages(data as Message[]);
+          const loaded = data as Message[];
+          const loadedIds = new Set(loaded.map((m) => m.id));
+          setMessages((prev) => [
+            ...loaded,
+            ...prev.filter((m) => m.id && arrived.has(m.id) && !loadedIds.has(m.id)),
+          ]);
         }
       } catch (error) {
         console.error('Error in loadMessages:', error);
@@ -317,6 +325,7 @@ export default function ChatScreen() {
               // (get_messages_with_reactions) has `displayname` on the message itself.
               const row = newMsg.data as Message & { profiles?: { displayname?: string | null } };
               const msg: Message = { ...row, displayname: row.profiles?.displayname ?? '' };
+              if (msg.id) arrived.add(msg.id);
               setMessages((prev) =>
                 prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
               );
@@ -347,17 +356,53 @@ export default function ChatScreen() {
           event: 'DELETE',
           schema: 'public',
           table: 'messages',
-          filter: `conversation_id=eq.${conversation_id}`,
+          // No filter: a deleted row only carries its id, so a filter on
+          // conversation_id never matches.
         },
         (payload) => {
           const deletedMsg = payload.old as Message;
+          if (deletedMsg.id) arrived.delete(deletedMsg.id);
           setMessages((prev) => prev.filter((msg) => msg.id !== deletedMsg.id));
         }
       )
-      .subscribe();
+      .on(
+        'postgres_changes',
+        // Reactions have no conversation_id to filter on; RLS limits them to
+        // this user's conversations, and other rooms' ids match nothing here.
+        { event: '*', schema: 'public', table: 'reactions' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.reactions?.some((r) => r.id === payload.old.id)
+                  ? { ...m, reactions: m.reactions.filter((r) => r.id !== payload.old.id) }
+                  : m
+              )
+            );
+            return;
+          }
+          const reaction = payload.new as NonNullable<Message['reactions']>[number] & { message_id: string };
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === reaction.message_id
+                ? { ...m, reactions: [...(m.reactions ?? []).filter((r) => r.id !== reaction.id), reaction] }
+                : m
+            )
+          );
+        }
+      )
+      // Also fires after a reconnect. Realtime doesn't replay what was missed.
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') loadMessages();
+      });
+
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') loadMessages();
+    });
 
     return () => {
       isMounted = false;
+      appState.remove();
       try {
         supabase.removeChannel(channel);
       } catch (e) {
@@ -974,10 +1019,10 @@ export default function ChatScreen() {
                           msg_type = {m?.message_type || ''}
                           onReaction = {handleReaction}
                           isDarkMode = {isDarkMode === 'dark'}
-                          onEdit={() => {
+                          onEdit={isCurrentUser ? () => {
                             if (m.id) setEditing({ id: m.id, text: getDecryptedMessageText(m) });
                             closeMessageActions();
-                          }}
+                          } : undefined}
                           onForward={() => {
                             // An open keyboard swallows the first tap on a recipient
                             // and leaves stale padding on the input bar when it closes.
@@ -985,11 +1030,10 @@ export default function ChatScreen() {
                             setShowReaction(false);
                             setShowForwardDialog(true)
                           }}
-                          onDelete={() => { 
+                          onDelete={isCurrentUser ? () => {
                             setShowDeleteDialog(true)
                             setMessageToDelete(m.id ?? '');
-                        
-                          }}/>
+                          } : undefined}/>
                         </View>
                   )}
          

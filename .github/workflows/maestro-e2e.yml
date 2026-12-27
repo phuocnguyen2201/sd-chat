@@ -208,7 +208,6 @@ jobs:
         # The account's email is a mail.tm inbox made by run-maestro.sh, so the
         # sign-up confirmation email can be read (example.com would bounce).
         env:
-          PASSWORD: ${{ secrets.MAESTRO_PASSWORD }}
           SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           # Must be the publishable key (sb_publishable_...), same as the app build.
           SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}

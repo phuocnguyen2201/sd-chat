@@ -5,7 +5,9 @@ var API = 'https://api.mail.tm';
 
 var domains = http.get(API + '/domains');
 if (!domains.ok) throw new Error('mail.tm domains failed: ' + domains.status);
-var domain = json(domains.body)['hydra:member'][0].domain;
+var available = json(domains.body)['hydra:member'];
+if (!available.length) throw new Error('mail.tm has no domains right now; try again later');
+var domain = available[0].domain;
 
 var suffix = String(new Date().getTime()) + String(Math.floor(Math.random() * 1e6));
 var address = 'sdchat-e2e-' + suffix + '@' + domain;

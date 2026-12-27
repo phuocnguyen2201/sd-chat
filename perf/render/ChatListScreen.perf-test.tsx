@@ -26,7 +26,12 @@ jest.mock('@/utility/session/SessionProvider', () => ({
   }),
 }));
 jest.mock('@/utility/messages', () => ({
-  profileAPI: { getAllProfiles: async () => ({ data: mockProfiles }) },
+  profileAPI: {
+    getAllProfiles: async ({ search = '', limit }: { search?: string; limit?: number }) => ({
+      data: mockProfiles.filter((p: any) => p.displayname.toLowerCase().includes(search)).slice(0, limit),
+      error: null,
+    }),
+  },
   conversationAPI: { getConversations: async () => ({ data: mockConversations }) },
   realtimeAPI: { subscribeToConversations: () => ({ unsubscribe: () => undefined }) },
 }));

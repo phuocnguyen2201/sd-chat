@@ -6,12 +6,9 @@ appId: com.phuocng23000.sdchat
 
 # --- Forward -> pick recipient -> Cancel -> send a new message ---
 - assertVisible: { id: "message-input" }
-- tapOn: { id: "message-input" }
-- inputText: "Forward cancel original"
-- tapOn: { id: "send-button" }
-- extendedWaitUntil:
-    visible: "Forward cancel original"
-    timeout: 10000
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Forward cancel original" }
 
 - longPressOn: "Forward cancel original"
 - assertVisible: { id: "forward-message-button" }
@@ -23,12 +20,9 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Forward \\(1\\)"
 - tapOn: { id: "cancel-forward-message-button" }
 
-- tapOn: { id: "message-input" }
-- inputText: "Sent after forward cancel"
-- tapOn: { id: "send-button" }
-- extendedWaitUntil:
-    visible: "Sent after forward cancel"
-    timeout: 10000
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Sent after forward cancel" }
 # The original must still be there: the send was an insert, not an edit.
 - assertVisible: "Forward cancel original"
 
@@ -39,10 +33,7 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Notification"
 - tapOn: { id: "cancel-delete-message-button" }
 
-- tapOn: { id: "message-input" }
-- inputText: "Sent after delete cancel"
-- tapOn: { id: "send-button" }
-- extendedWaitUntil:
-    visible: "Sent after delete cancel"
-    timeout: 10000
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Sent after delete cancel" }
 - assertVisible: "Sent after forward cancel"

@@ -3,7 +3,15 @@ appId: com.phuocng23000.sdchat
 
 - assertVisible: "Search Messenger"
 - tapOn: "Search Messenger"
-- inputText: "iphone"
+# A seeded user, typed in part: the full name would match the search box itself
+- inputText: "android sim"
 - assertVisible: "Cancel"
-- assertVisible: ".*Iphone.*"
+- extendedWaitUntil:
+    visible: "Android Simulator"
+    timeout: 10000
+# Exact name, so the rows it filters out are really gone
+- assertNotVisible: "Testing"
 - tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Testing"
+    timeout: 10000

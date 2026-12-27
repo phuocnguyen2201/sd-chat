@@ -29,7 +29,10 @@ appId: com.phuocng23000.sdchat
 - tapOn: "Save"
 
 # handleSave() navigates back to the room, whose header now shows the new name
+# (checked after leaving: the name field on the edit screen matches it too)
+- extendedWaitUntil:
+    notVisible: "Edit Chat Room"
+    timeout: 10000
 - extendedWaitUntil:
     visible: "QA Group Chat"
     timeout: 10000
-- assertNotVisible: "Edit Chat Room"

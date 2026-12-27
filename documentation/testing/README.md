@@ -131,7 +131,7 @@ Each run:
 3. Runs the flows below. Every flow runs even if an earlier one fails.
 4. Always deletes the account with `maestro/ci/teardown-account.yaml`.
 
-The chat flows need two seeded users in the database, **"Android Simulator"** and **"Testing"**. `search-bar` needs a user whose name matches "iphone".
+The chat flows need two seeded users in the database, **"Android Simulator"** and **"Testing"**. `search-bar` finds the first and checks that the second disappears.
 
 **Run in CI, in this order:** `send-messages`, `send-reaction`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`.
 

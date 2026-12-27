@@ -5,18 +5,12 @@ appId: "com.phuocng23000.sdchat"
       platform: "android"
     commands:
       - launchApp
-      - assertVisible: "Downloading.*"
-      - extendedWaitUntil: 
-          visible: "Authentication.*"
-          timeout: 30000
-      - assertVisible: "Email"
-      - assertVisible: "Password"
-      - tapOn: 
-          point: '50%, 40%'
-      - inputText: ${MAESTRO_EMAIL}
-      - tapOn: 
-          point: '50%, 46%'
-      - inputText: ${MAESTRO_PASSWORD}
-      - tapOn: "Login"
-      - assertVisible: "Chat.*"
+      - runFlow:
+          file: subflows/login-with-fixture.yaml
+          env:
+            EMAIL: ${MAESTRO_EMAIL}
+            PASSWORD: ${MAESTRO_PASSWORD}
+      - extendedWaitUntil:
+          visible: "Chat.*"
+          timeout: 20000
       - assertVisible: { id: "search-input" }

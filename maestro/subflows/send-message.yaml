@@ -1,0 +1,14 @@
+appId: com.phuocng23000.sdchat
+---
+# In an open chat, send ${TEXT} and wait until it shows up as a message.
+- tapOn: { id: "message-input" }
+- inputText: ${TEXT}
+- tapOn: { id: "send-button" }
+# Until the input is cleared it matches ${TEXT} too, so the next step could
+# pass or long-press on the input instead of on the message.
+- extendedWaitUntil:
+    notVisible: { id: "message-input", text: "${TEXT}" }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: ${TEXT}
+    timeout: 10000

@@ -16,12 +16,21 @@ appId: com.phuocng23000.sdchat
       - waitForAnimationToEnd
       - tapOn: "Navigate up"
 
-- assertVisible: "Testing"
+# Users are sorted by username, so "Testing" can sit off screen in the strip.
+- repeat:
+    times: 5
+    while:
+      notVisible: "Testing"
+    commands:
+      - swipe:
+          from: { id: "user-list" }
+          direction: LEFT
+      - waitForAnimationToEnd
 - tapOn: "Testing"
 - assertVisible: "Testing"
-- tapOn: { id: "message-input" }
-- inputText: "Testing forward message"
-- tapOn: { id: "send-button" }
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Testing forward message" }
 - longPressOn: "Testing forward message"
 - assertVisible:
     point: 6%,23%

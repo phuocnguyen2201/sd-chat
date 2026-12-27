@@ -201,7 +201,7 @@ export default function ChatRoomEditing() {
   };
 
   return (
-    <ScrollView className={`${isDarkMode == "dark"? 'bg-black':'bg-white'}`} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" className={`${isDarkMode == "dark"? 'bg-black':'bg-white'}`} contentContainerStyle={{ padding: 16 }}>
       <Box className="items-center mb-6 border border-gray-200 dark:border-gray-800">
         <TouchableOpacity onPress={() => setShowActionSheet(true)}>
           {avatarUri ? (

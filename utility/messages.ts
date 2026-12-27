@@ -209,15 +209,20 @@ export const profileAPI = {
     }
   },
 
-  async getAllProfiles(): Promise<ApiResponse<UserProfile[]>> {
+  // Everyone but the current user; optionally only names containing `search`, at most `limit`.
+  async getAllProfiles({ search, limit }: { search?: string; limit?: number } = {}): Promise<ApiResponse<UserProfile[]>> {
     try {
       const user = await AsyncStorage.getItem('user').then(data => data ? JSON.parse(data) : null);
-      const { data, error } = await supabase
+      let query = supabase
         .from('profiles')
         .select(`*, files_profiles(*)`)
         .neq('id', user?.id || '')
         .order('username')
-      
+      // Escaped, so a typed % or _ is matched as itself.
+      if (search) query = query.ilike('displayname', `%${search.replace(/[\\%_]/g, '\\$&')}%`)
+      if (limit) query = query.limit(limit)
+      const { data, error } = await query
+
       if (error) throw error
       return { data, error: null }
     } catch (error) {

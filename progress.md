@@ -1,5 +1,26 @@
 # Progress Log
 
+## 2026-12-27: Edit and Delete hidden on other people's messages
+- `[room_id].tsx` passes `onEdit` and `onDelete` only for your own messages; `MessageAction` hides the buttons without them. Checked on an emulator. Not committed.
+
+## 2026-12-27: Maestro flows checked and fixed; app freeze after a token refresh fixed
+- **App freeze (`SessionProvider.tsx`)**: the `onAuthStateChange` listener awaited `fetchProfile`. On a token refresh (about hourly) Supabase holds its auth lock until the listener returns, and the query needs that lock, so every later request hung until restart. The listener no longer awaits. New `utility/session/__tests__/TokenRefreshDeadlock.test.tsx` uses the real client (stuck before the fix). Found because Save hung in `rename-group-chat`.
+- **Edit Chat Room**: with the keyboard open, the first tap on Save only closed it. Added `keyboardShouldPersistTaps="handled"`.
+- **Flows**: new `subflows/send-message.yaml` waits for the input to clear before looking for the message (the old check matched the input itself), used by send, edit, delete, forward and forward-cancel. `forward-message` scrolls the users bar to find "Testing". `create-group-chat` starts at (1); `rename-group-chat` checks the screen closed first; `search-bar` no longer matches its own text; `sign-out`, `change-password`, `login` updated to the current screens.
+- **CI script**: random password per run (sign-up refuses the `MAESTRO_PASSWORD` secret as breached), clear error when mail.tm has no domains, one retry of setup-account. Not run in CI.
+- Passed on the emulators (dev build): send-messages, send-reaction, edit-message, forward-message, forward-cancel-then-send, delete-message, interactive-users, search-bar, toggle-darkmode, security-backup, change-password-mismatch, delete-chat (includes create and rename group). Jest 249/249. Not committed.
+
+## 2026-12-27: serious smoke-test bugs fixed
+- `[room_id].tsx`: reloads on every realtime (re)subscribe and when the app becomes active; DELETE listener has no filter (deleted rows only carry the id); subscribes to `reactions`. Needs `messages` and `reactions` in the realtime publication: enabled by hand in the live dashboard, no migration yet.
+- `app/index.tsx` renders Bootstrap instead of redirecting to it: the redirect could fire before the router was ready and leave a blank screen.
+- Checked on two emulators: live reaction and delete, a message missed in the background, a message and a delete missed offline (~17 s to catch up), Back + reopen 5 times on each device (was stuck 2 of 3 on Android 17). Jest 248/248. Not committed.
+
+## 2026-12-27: two-device smoke test
+- Accounts "iPhone 18 Duo" and "Testing " through adb. Working: live messages both ways, live edit, forward, group create and live rename, image and file delivery, offline send error keeps the draft, live updates resume after reconnect, EnableBiometric Skip fix (Back leaves the app). Bugs are in in-progress.md. Smoke group and messages removed afterwards.
+
+## 2026-12-27: users bar limited to 15
+- Chats loads at most 15 people for the users bar (`USERS_BAR_LIMIT`); a search now queries the server by display name (also max 15), so people outside the first 15 can still be found. `getAllProfiles({ search, limit })`; Forward and Create Group still load everyone. Search checked on the Android emulator; the 15 cap was not seen in action (about 11 users visible there). Jest 248/248. Not committed.
+
 ## 2026-12-27: Back from chat no longer returns to key recovery
 - `replace` left ScanningKeys (the 3 options) under the chats. New `finishKeyRecovery()` in `IdentityKeyGuard.ts` clears the stack first; used by RecoverKey and by every exit of ScanningKeys' "Scan completed" dialog. `FinishKeyRecovery.test.tsx` runs the real router (fails with the old `replace`); Jest now transforms `standard-navigation` for it. `EnableBiometric` Skip had the same bug: `push` is now `replace`. Not checked on a device. Not committed.
 

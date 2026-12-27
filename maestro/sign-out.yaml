@@ -22,4 +22,4 @@ appId: com.phuocng23000.sdchat
 - extendedWaitUntil:
     visible: "Chat.*"
     timeout: 20000
-- assertVisible: { id: "users-scroll" }
+- assertVisible: { id: "user-list" }

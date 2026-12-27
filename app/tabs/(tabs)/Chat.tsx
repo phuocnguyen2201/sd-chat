@@ -41,6 +41,8 @@ import {
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 
+const USERS_BAR_LIMIT = 15;
+
 /**
  * Chat Tab Screen
  * 
@@ -63,15 +65,6 @@ export default function Chat() {
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [chatToDelete, setChatToDelete] = useState<string | null>(null);
   const [showDeleteChatDialog, setShowDeleteChatDialog] = useState(false);
-
-  const fetchUsers = async () => {
-    try {
-      const { data } = await profileAPI.getAllProfiles();
-      setListUser(data || []);
-    } catch (error) {
-      console.error('Error fetching users:', error);
-    }
-  };
 
   const fetchChatRooms = async () => {
     try {
@@ -391,7 +384,6 @@ export default function Chat() {
     createSnapshotTable();
     
     fetchChatRooms();
-    fetchUsers();
 
     const subscription = realtimeAPI.subscribeToConversations(
       userId,
@@ -414,6 +406,23 @@ export default function Chat() {
       subscription.unsubscribe();
     };
   }, [userId]);
+
+  // The users bar loads a few people; a search asks the server, so everyone
+  // outside those few can still be found.
+  useEffect(() => {
+    if (!userId) return;
+    let stale = false;
+    profileAPI
+      .getAllProfiles({ search: searchQuery.trim() ? searchQuery : undefined, limit: USERS_BAR_LIMIT })
+      .then(({ data, error }) => {
+        if (stale) return;
+        if (error) console.error('Error fetching users:', error);
+        else setListUser(data || []);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [userId, searchQuery]);
 
   // Derived in render, not copied into state by an effect, so a search is one
   // render instead of two (#153).

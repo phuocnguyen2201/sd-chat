@@ -186,8 +186,13 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   useEffect(() => {
     if (!initialized) return;
 
+    /*
+      Never await a Supabase call in this listener: on a token refresh the
+      client holds its auth lock until the listener returns, and every query
+      needs that lock, so all requests would hang until the app restarts.
+    */
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
         if (session?.user) {
           // Keep this account's newest tokens for its card on the login screen.
           RememberedAccounts.saveSession(session).catch(() => {});
@@ -203,16 +208,12 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
             setCurrentConversationId(null);
             setLoading(true);
             setUser(session.user);
-            try {
-              await fetchProfile(session.user.id);
-            } finally {
-              setLoading(false);
-            }
+            fetchProfile(session.user.id).finally(() => setLoading(false));
             return;
           }
 
           setUser(session.user);
-          await fetchProfile(session.user.id);
+          fetchProfile(session.user.id);
         } else {
           setUser(null);
           setProfile(null);

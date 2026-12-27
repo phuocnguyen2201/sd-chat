@@ -12,12 +12,17 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Create Group Chat"
 - assertVisible: "Choose recipients"
 
-# Nothing selected yet -> the create button is disabled and reads (0)
-- assertVisible: "Create Group \\(0\\)"
+# The creator is preselected, so it starts at (1)
+- extendedWaitUntil:
+    visible: "Create Group \\(1\\)"
+    timeout: 10000
 
-- tapOn: ".*Android Simulator.*"
-- assertVisible: "Create Group \\(1\\)"
-- tapOn: "Create Group \\(1\\)"
+# below: the same name is also in the chat list behind the dialog
+- tapOn:
+    text: "Android Simulator"
+    below: "Choose recipients"
+- assertVisible: "Create Group \\(2\\)"
+- tapOn: "Create Group \\(2\\)"
 
 # Modal closes and we land in the freshly created group room.
 # Its title is the joined display names, so it contains the recipient's name.

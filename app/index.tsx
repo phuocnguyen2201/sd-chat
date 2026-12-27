@@ -1,10 +1,8 @@
-import { Redirect } from 'expo-router';
-
 /**
- * Root Index - Redirects to Bootstrap
- * 
- * Bootstrap screen handles session restoration and navigation
+ * Root Index - Bootstrap restores the session and picks the first screen.
+ *
+ * Rendered here instead of redirected to: when Android reopens the app after
+ * Back, a redirect can fire before the router is ready and is lost, leaving a
+ * blank screen.
  */
-export default function Index() {
-  return <Redirect href="/Bootstrap" />;
-}
+export { default } from './Bootstrap';

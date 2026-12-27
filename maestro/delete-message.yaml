@@ -5,12 +5,9 @@ appId: com.phuocng23000.sdchat
 # destroys seeded fixtures the other flows assert on.
 
 - assertVisible: { id: "message-input" }
-- tapOn: { id: "message-input" }
-- inputText: "Message to delete"
-- tapOn: { id: "send-button" }
-- extendedWaitUntil:
-    visible: "Message to delete"
-    timeout: 10000
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Message to delete" }
 
 - longPressOn: "Message to delete"
 - assertVisible: { id: "delete-message-button" }

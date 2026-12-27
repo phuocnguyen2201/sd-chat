@@ -1,5 +1,18 @@
 # In Progress / Open Items
 
+## Maestro (2026-12-27): flows fixed, CI still red
+1. CI cannot sign up: mail.tm returned no domains. Pick a replacement (a permanent confirmed CI account, or the Supabase admin API with a service key as a CI secret), then run `maestro-e2e.yml`.
+2. Not run on a device after the edits: sign-out, change-password, login. Also not run: login-ios, login-errors, change-display-name, backup-key, recover-key-from-backup, remembered-account, pairing-*, account creation and deletion, send-images, send-files.
+3. The flows need "Android Simulator" and "Testing" in the first 15 of the users bar (sorted by username). Past 15 users they can drop out.
+4. On a dev build, drag Expo's floating Tools button off the "+" first.
+
+## Two-device smoke test (2026-12-27, Android 16 + 17 emulators, dev build): found, not fixed
+Items 1, 2, 3 and 6 (missed messages, blank screen after Back, deletes, reactions) are fixed, see progress.md. Not checked on a release build or iOS.
+4. Medium: chat list goes stale (no refresh after sending/receiving), previews show ciphertext, and the time is `room.created_at`, not the last message.
+7. Medium (code only): a room loads its newest 25 messages and has no way to load older ones.
+8. Low: a group can be created with only yourself; deselecting someone leaves their name in the group name (code only); green "online" dots are hard-coded; Android Back doesn't close the file dialog.
+Not tested: push notifications (need a physical device), QR pairing, key recovery, dark-mode sweep, image zoom.
+
 ## Key recovery Back fix (2026-12-27): code + test done, device check pending
 1. On a device without the key: recover with the passphrase, open Chats, press Back: the app should close, not show the 3 options. Same after QR pairing.
 2. After login, press Skip on Enable Biometric, then Back from the chats: the app should close, not show Enable Biometric again.

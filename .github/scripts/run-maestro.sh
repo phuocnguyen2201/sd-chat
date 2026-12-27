@@ -3,19 +3,21 @@
 # Flows share state (logged-in account, the DM with "Android Simulator"),
 # so order matters and each flow runs as its own `maestro test` call.
 # Every flow runs even if an earlier one fails; teardown always runs.
-# Requires PASSWORD, SUPABASE_URL and SUPABASE_KEY (publishable) in the environment.
+# Requires SUPABASE_URL and SUPABASE_KEY (publishable) in the environment.
 set -uo pipefail
 
 # Sign-up needs a confirmed email, so the run's account is a throwaway mail.tm
 # inbox that maestro/scripts/confirm-email.js can read. Created here, not in a
 # flow, because every flow is its own `maestro test` call and needs the address.
 MAILTM=https://api.mail.tm
-MAILTM_DOMAIN=$(curl -fsS "$MAILTM/domains" | jq -r '.["hydra:member"][0].domain') || {
-  echo "::error::mail.tm unavailable; cannot create a confirmable test account."
+MAILTM_DOMAIN=$(curl -fsS "$MAILTM/domains" | jq -er '.["hydra:member"][0].domain') || {
+  echo "::error::mail.tm is down or has no domains right now; cannot create a confirmable test account."
   exit 1
 }
 EMAIL="sdchat-ci-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-0}-$RANDOM@$MAILTM_DOMAIN"
 INBOX_PASSWORD=$(openssl rand -hex 16)
+# Random, because sign-up refuses passwords from known breaches (security #14).
+PASSWORD="Aa1-$(openssl rand -hex 12)"
 curl -fsS -X POST "$MAILTM/accounts" -H 'Content-Type: application/json' \
   -d "{\"address\":\"$EMAIL\",\"password\":\"$INBOX_PASSWORD\"}" > /dev/null || {
   echo "::error::Could not create mail.tm inbox $EMAIL."
@@ -34,7 +36,7 @@ LOGCAT_PID=$!
 trap 'kill "$LOGCAT_PID" 2>/dev/null' EXIT
 
 # Not run in CI:
-#   login.yaml, login-ios.yaml     expect a dev-client build ("Downloading…") and
+#   login.yaml, login-ios.yaml     need a dev-client build (login-ios) and
 #                                  an account whose keys are already on the device
 #   send-images.yaml, send-files.yaml,
 #   create-account-with-picture.yaml
@@ -75,7 +77,9 @@ run_flow() {
 
 failed=()
 
-if ! run_flow maestro/ci/setup-account.yaml; then
+# One retry: the app sometimes crashes natively on its first start (GWP-ASan in
+# Hermes). The flow clears the app's data, and signing up again is safe.
+if ! run_flow maestro/ci/setup-account.yaml && ! run_flow maestro/ci/setup-account.yaml; then
   echo "::error::Account setup failed; skipping the suite."
   exit 1
 fi

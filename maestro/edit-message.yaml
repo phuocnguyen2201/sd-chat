@@ -5,12 +5,9 @@ appId: com.phuocng23000.sdchat
 # activeMessage branch). Sends its own message first so it is self-contained.
 
 - assertVisible: { id: "message-input" }
-- tapOn: { id: "message-input" }
-- inputText: "Message before edit"
-- tapOn: { id: "send-button" }
-- extendedWaitUntil:
-    visible: "Message before edit"
-    timeout: 10000
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "Message before edit" }
 
 - longPressOn: "Message before edit"
 - assertVisible: { id: "edit-message-button" }
