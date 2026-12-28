@@ -2,7 +2,7 @@
 
 **Source:** [`app/login.tsx`](../../app/login.tsx)
 
-The root `index.tsx` only redirects to `Bootstrap`; authentication is implemented by `login.tsx`.
+The root `index.tsx` only renders `Bootstrap`; authentication is implemented by `login.tsx`.
 
 ## Overview
 The Login screen provides sign-in and registration functionality. After a successful sign-in it refreshes the profile and routes to `Bootstrap`, which owns the authenticated startup decision.

@@ -4,8 +4,8 @@ This folder documents the current Expo Router application under `app/`.
 
 ## Startup and navigation
 
-- [`index.tsx`](../../app/index.tsx) redirects the root route to [`Bootstrap.tsx`](../../app/Bootstrap.tsx).
-- [`Bootstrap.tsx`](Bootstrap.md) restores the session, initializes push notifications for authenticated users, and selects the next route.
+- [`index.tsx`](../../app/index.tsx) renders [`Bootstrap.tsx`](../../app/Bootstrap.tsx) at the root route. It doesn't redirect: when Android reopened the app after Back, the redirect could fire before the router was ready and leave a blank screen.
+- [`Bootstrap.tsx`](Bootstrap.md) waits for `SessionProvider` to restore the account, initializes push notifications for authenticated users, and selects the next route.
 - [`login.tsx`](../../app/login.tsx) handles sign-in and registration. It returns to `Bootstrap` after sign-in. Registration requires a confirmed email. The link opens the browser page in [`confirm-page/`](../confirm-page/README.md), and the user logs in afterwards. There is no deep link back into the app. Sign-up checks the email format and the password policy, shows the same message whether or not the email already exists, and offers **Resend confirmation email** (60 s cooldown) after sign-up or after an `email_not_confirmed` login.
 - [`CompleteProfile.tsx`](../../app/CompleteProfile.tsx) collects the required display name and optional avatar.
 - [`tabs/_layout.tsx`](../../app/tabs/_layout.tsx) registers the chat, message, and key-management stack routes.
@@ -14,8 +14,8 @@ This folder documents the current Expo Router application under `app/`.
 
 | Route | Source | Purpose |
 | --- | --- | --- |
-| `/` | `index.tsx` | Redirects to startup bootstrap |
-| `/Bootstrap` | `Bootstrap.tsx` | Restores session and routes the user |
+| `/` | `index.tsx` | Renders the startup bootstrap |
+| `/Bootstrap` | `Bootstrap.tsx` | Startup gate: routes the user once the session is restored |
 | `/login` | `login.tsx` | Sign in or register |
 | `/CompleteProfile` | `CompleteProfile.tsx` | Complete display name and avatar |
 | `/tabs/(tabs)/Chat` | `tabs/(tabs)/Chat.tsx` | Search users, open chats, and create groups |
@@ -33,19 +33,36 @@ This folder documents the current Expo Router application under `app/`.
 
 ## Authenticated startup flow
 
-1. The root route redirects to `Bootstrap`.
-2. `SessionProvider` restores the session and profile.
+1. The root route renders `Bootstrap`.
+2. `SessionProvider` opens with the account saved at the last launch, then checks the session with Supabase in the background. With no saved account, it waits for that check.
 3. No authenticated user routes to `/login`.
 4. An authenticated user without `profile.displayname` routes to `/CompleteProfile`.
-5. A profile-complete user without a skip flag or enabled Touch ID/Face ID routes to `/tabs/managekeys/EnableBiometric`.
-6. Otherwise the user routes to `/tabs/(tabs)/Chat`.
+5. If this device's identity key is missing or doesn't match the account, the user goes to key recovery.
+6. A profile-complete user without a skip flag or enabled Touch ID/Face ID routes to `/tabs/managekeys/EnableBiometric`.
+7. Otherwise the user routes to `/tabs/(tabs)/Chat`.
 
 Push notification registration and notification response handling are centralized in `Bootstrap`; the chat screen refreshes its conversation list when a notification is received.
+
+## Offline mode
+
+The app is **read-only without internet**. Supabase stays the source of truth; the phone keeps a copy to show first.
+
+| Part | Behaviour |
+| --- | --- |
+| Startup | Opens with the saved account. A network error never signs the user out; a login the server rejects does. |
+| Chat list | Shows the saved list, then the server's. |
+| Chats | Shows the newest 25 messages of every chat that was opened, plus the 10 most recent chats, then the server's copy. |
+| Sending, editing, deleting | Needs internet. A message that can't be sent stays in the input box. |
+| Photos and files | Not saved. They need internet. |
+| Reconnecting | The list and the open chat reload without a restart. |
+
+Messages are saved exactly as Supabase sends them, so they stay encrypted on the phone. Keys stay in SecureStore. Each account has its own database file. Code: `utility/localstorage/` (see [utility](../utility/README.md#localstoragesnapshotts)).
 
 ## Shared implementation boundaries
 
 - Session, theme, current conversation, and conversation-key state live in `utility/session/SessionProvider`.
 - Authentication, profile, conversation, message, and reaction calls are exposed by `utility/messages`.
+- The copy of chats and messages kept on the phone is in `utility/localstorage`.
 - Message encryption uses `utility/securedMessage/secured`; conversation keys are cached by `ConversationKeyManager`.
 - Device-to-device key sync gates `ManageKeys`/`ScanningKeys` behind a same-room 4-digit code (`PairingCode`/`EnterPairingCode`, `utility/securedMessage/LocalPairingCode`). The new device sends a one-time public key with the code, and the old device shows a key QR **sealed to that key** (`KeySyncPayload` + `DevicePairing` + `LocalKeyTransfer`). A separate, not-yet-wired server-relayed transport (`RemoteDevicePairing`, `DeviceIdentity`) also exists. See `tabs/managekeys/ManageKeys.md`, `PairingCode.md`, `EnterPairingCode.md`, `ScanningKeys.md`, and `documentation/supabase/README.md`.
 - A second, independent recovery path stores the identity key encrypted at rest on a self-hosted vault (`utility/securedMessage/VaultBackup.ts`, `tabs/managekeys/BackupKey.tsx`, `RecoverKey.tsx`). Unlike pairing it needs no second device, but it needs the user to remember a recovery passphrase. See `tabs/managekeys/BackupKey.md`, `RecoverKey.md`, and `sd-chat-vault/DEPLOY.md`.

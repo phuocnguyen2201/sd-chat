@@ -60,7 +60,7 @@ Handles camera photo capture.
 ### Profile Refresh
 - Calls `refreshProfile()` on component mount
 - Ensures latest profile data is loaded
-- Uses `useUser()` hook for user and profile data
+- Uses `useSession()` hook for user and profile data
 
 ## Image Processing
 

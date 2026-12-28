@@ -804,7 +804,8 @@ export const realtimeAPI = {
   subscribeToConversations(
     userId: string,
     callback: (conversation: Conversation) => void,
-    onConversationUpdated?: (row: Pick<Conversation, 'id' | 'name' | 'avatar_url' | 'is_group'>) => void
+    onConversationUpdated?: (row: Pick<Conversation, 'id' | 'name' | 'avatar_url' | 'is_group'>) => void,
+    onConnectionChange?: (connected: boolean) => void
   ) {
     return supabase
       .channel(`user-conversations:${userId}`)
@@ -848,7 +849,7 @@ export const realtimeAPI = {
           })
         }
       )
-      .subscribe()
+      .subscribe((status) => onConnectionChange?.(status === 'SUBSCRIBED'))
   },
 
   // Header name for an open room (#176).

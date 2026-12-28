@@ -1,5 +1,15 @@
 # Progress Log
 
+## 2026-12-28: instant chats and read-only offline mode
+- `utility/localstorage/snapshot.ts`: new `cache` table with `readCache` / `writeCache`, one database per account. Messages are saved as Supabase sends them (still encrypted). The old `snapshots` table is now only the list of chat ids.
+- Chat screen: starts with the last 25 saved messages, then swaps in the server copy; edits, deletes and reactions are saved too. A sent message shows as soon as the server accepts it.
+- Chat list: shows the saved list first, reloads on focus, foreground and reconnect, and keeps the list when offline. `saveRecentChats.ts` saves the 10 most recent chats in the background.
+- `SessionProvider.tsx`: opens with the saved account and only signs out when the server rejects the login. Before, an offline start went to Complete Profile or Login.
+- Time from opening a chat to its messages (dev build, device B): 0.41-0.67 s before, about 0.1 s after.
+- Tests: `snapshot.test.ts`, `saveRecentChats.test.ts`, `OfflineStart.test.tsx`, and Maestro `offline-mode.yaml` (also added to `run-maestro.sh`).
+- `documentation/`: updated for offline mode, the new input bar, startup, list refresh, the new tests and the measurements. Also removed outdated parts (old input bar, `ScrollView`, the root redirect, `useUser()`).
+- Not committed.
+
 ## 2026-12-28: emoji button and unused packages
 - `[room_id].tsx`: emoji button beside the file button in the input bar (32 common emojis). Checked on device B in light mode; not in dark mode or on iOS.
 - Removed 12 unused packages from `package.json` (184 installed packages; no other version changed): @react-navigation/native, @rneui/themed, @stablelib/random, @supabase/auth-js, @gorhom/bottom-sheet, expo-network, tailwind-variants, @types/jest, @types/qrcode, react-test-renderer, webdriverio, baseline-browser-mapping. Deleted the unused `components/ui/bottomsheet`.

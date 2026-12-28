@@ -8,27 +8,32 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 ## Features
 
 ### Message Display
-- **Message List**: Displays all messages in chronological order
+- **Message List**: Displays messages in chronological order, newest at the bottom. A short chat starts under the header
 - **Message Bubbles**: 
   - Sent messages: Blue background, aligned right
-  - Received messages: Gray background, aligned left
+  - Received messages: White with a thin border in light mode, light gray in dark mode, aligned left
 - **Message Types**:
   - **Text**: Encrypted text messages
   - **Image**: Clickable images with zoom functionality
-  - **File**: Downloadable file attachments
+  - **File**: File attachments that can be saved or shared
 - **Empty State**: Shows message when conversation has no messages
 
 ### Message Sending
-- **Text Input**: Input field for typing messages
-- **Send Button**: Sends encrypted message
-- **Image Upload**: Button to select and send images
-- **File Upload**: Button to select and send files
-- **Keyboard Handling**: Keyboard avoiding view for better UX
+- **Input bar**: Photo button, growing text box, then the emoji and file buttons. Both become a Send button while there is text
+- **Emojis**: The emoji button opens a panel of 32 common emojis. It closes when the text box is focused or the message is sent
+- **After sending**: The message shows as soon as the server accepts it, without waiting for realtime
+- **When sending fails**: An alert shows and the text stays in the box
+
+### Saved Messages and Offline
+- The screen opens with the messages saved on the phone, already in the first frame, then the server's copy replaces them. If the server can't be reached, the saved ones stay.
+- After a successful load, the newest 25 messages are saved every time `messages` changes, so edits, deletes and reactions are kept too.
+- Messages are saved as the server sent them, still encrypted and with their signatures. Decrypted text is never written.
+- Photos and files are not saved, so they need internet.
+- With an expired login and no internet, the send error may take up to about 30 seconds to appear.
 
 ### Real-time Updates
-- **Live Messages**: Subscribes to Supabase real-time channel for new messages
-- **Automatic Updates**: New messages appear instantly without refresh
-- **Scroll Management**: Auto-scrolls to bottom when new messages arrive
+- New messages, edits, deletes and reactions appear without a refresh.
+- Realtime doesn't replay what was missed, so messages are loaded again on every (re)connect and when the app returns to the foreground.
 
 ### Image Handling
 - **Image Display**: Shows images inline in chat
@@ -36,11 +41,13 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Image Upload**: Uploads images to Supabase storage and sends as message
 
 ### File Handling
-- **File Display**: Shows download link for file attachments
+- **File Display**: Shows the decrypted file name as a link
 - **File Upload**: Uploads files to Supabase storage and sends as message
-- **Download**: Opens file URL in browser for download
+- **Open**: Decrypts the file to a private temp file. Android offers **Save to device** or **Share**; iOS opens the share sheet
+
+### Message Actions
 - **Emoji reactions**: Long-press a message to add or update a reaction.
-- **Edit and delete**: Long-press a message to edit or delete it.
+- **Edit and delete**: Long-press **your own** message to edit (text only) or delete it. The buttons are hidden on other people's messages.
 - **Forward**: Long-press a message to forward text or file/image references.
 
 ## Key Components
@@ -48,24 +55,24 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 ### Route Parameters
 - `conversation_id`: The conversation ID
 - `displayName`: Other participant's display name
-- `public_key`: Optional public key used when unwrapping a conversation key
+- `public_key`: Sent by notifications but not used: the wrapper's key is looked up and checked against its pin instead
 
 The active conversation key is loaded through `SessionProvider` and `ConversationKeyManager`, rather than passed as `conversationKey` navigation data.
 
 ### State Management
-- `avatarUrl`: URL for zoomed image
-- `messages`: Array of all messages in conversation
-- `newMessage`: Current message input text
-- `loading`: Loading state for send operation
-- `modalVisible`: Controls image zoom modal visibility
-- `scrollRef`: Reference to ScrollView for auto-scrolling
+- `messages`: Messages on screen, starting with the saved ones
+- `syncedConversationId`: The conversation whose messages came from the server. Nothing is saved until then
+- `editing`: The message being edited, with its text
+- `signatureStates`: Result of the sender check for each message
+- `loading`: Loading state for send and upload
+- `modalVisible`, `activeImageUrl`: Image zoom modal
+
+The draft text is state of the `Composer` component, so typing re-renders only the input bar.
 
 ### Key Functions
 
 #### `loadMessages()`
-Loads initial messages from database.
-- Calls the `get_messages_with_reactions` RPC for the conversation and limits the result to 30 messages.
-- Subscribes to message inserts, updates, and deletes.
+Loads messages from the database with the `get_messages_with_reactions` RPC, which returns the newest 25. Messages that arrive through realtime during the load are kept.
 
 #### `handleSend()`
 Sends a new encrypted message.
@@ -77,31 +84,30 @@ Sends a new encrypted message.
    - Nonce for encryption
    - Wrapped key and key nonce
    - A client-made message `id` and the sender's `signature` (built by `buildSignedMessageRow`, see "Sender signatures" below)
-5. Clears input field
+5. Adds the message to the screen and clears the input field. The realtime copy has the same `id`, so it isn't added twice
 
 When editing, the same function updates the row instead and signs it again under the same `id`.
-6. Real-time subscription handles UI update
 
 #### `pickImage()`
 Handles image selection and upload.
 - Requests media library permissions
 - Opens image picker
-- Uploads image to Supabase storage
-- Creates message with image URL
+- Encrypts the image and uploads it to Supabase storage
+- Creates a message with the encrypted descriptor (name, type, per-file key)
 - Message type: 'image'
 
 #### `pickFile()`
 Handles file selection and upload.
 - Opens document picker
-- Uploads file to Supabase storage
-- Creates message with file URL
+- Encrypts the file and uploads it to Supabase storage
+- Creates a message with the encrypted descriptor (name, type, per-file key)
 - Message type: 'file'
 
 ## Encryption
 
 ### Message Encryption
 - **Algorithm**: ChaCha20-Poly1305
-- **Key Management**: Uses conversation key passed as route parameter
+- **Key Management**: Uses the conversation key from `SessionProvider`
 - **Encryption Process**:
   1. Generate unique message key
   2. Encrypt message with message key
@@ -131,9 +137,12 @@ Everyone in a chat holds the same conversation key, so decrypting a message does
 
 ### Message Channel
 - **Channel Name**: `public:messages:conversation_id=eq.{conversation_id}`
-- **Events**: `INSERT`, `UPDATE`, and `DELETE` on `messages` table
-- **Filter**: Messages for current conversation only
-- **Callback**: Adds new message to state array
+- **Messages**: `INSERT` and `UPDATE` for this conversation. `DELETE` has no filter, because a deleted row carries only its `id`
+- **Reactions**: All events on `reactions`. RLS limits them to the user's conversations
+- **On `SUBSCRIBED`**: Loads the messages again. This also fires after a reconnect
+- **Requires**: The `messages` and `reactions` tables in the realtime publication. They were enabled by hand in the live dashboard and there is no migration for it yet, so a new project needs the same step
+
+A second channel (`subscribeToConversationRow`) updates the title when a group is renamed.
 
 ### Cleanup
 - Unsubscribes from channel on component unmount
@@ -142,15 +151,10 @@ Everyone in a chat holds the same conversation key, so decrypting a message does
 ## UI/UX Features
 
 ### Keyboard Avoidance
-- Uses `KeyboardAvoidingView` for iOS and Android
-- Adjusts view when keyboard appears
-- Maintains input field visibility
+- `KeyboardSpace` wraps `KeyboardAvoidingView`. On Android it is off while the keyboard is closed, because it otherwise leaves a gap
 
-### Auto-scroll
-- Automatically scrolls to bottom when:
-  - New messages arrive
-  - Component mounts with existing messages
-- Uses `ScrollView` ref for smooth scrolling
+### Scrolling
+- The list is an inverted `FlatList`, so it opens on the newest message and stays there without scrolling code
 
 ### Message Rendering
 - **Text Messages**: Decrypted and displayed as text
@@ -159,33 +163,20 @@ Everyone in a chat holds the same conversation key, so decrypting a message does
 - **File Messages**: Rendered as download links with icon
 
 ### Input Bar
-- Fixed at bottom of screen
-- Contains:
-  - Image upload button (🖼️)
-  - File upload button (📎)
-  - Text input field
-  - Send button (➤)
-- Disabled state when input is empty or loading
+- Fixed at the bottom of the screen (`Composer`), rounded, for both themes
+- Left: photo button. Middle: text box that grows with the text
+- Right: emoji and file buttons, replaced by Send while there is text, or a spinner while sending
+- While editing, a line above it shows "Editing message" with a Cancel button
 
 ## Storage Integration
 
-### Image Storage
-- **Bucket**: `storage-msg`
-- **Path**: `images/{timestamp}-{filename}`
-- **URL Expiration**: 7 days signed URL
-- **Content Type**: `image/jpeg`
-
-### File Storage
-- **Bucket**: `chat-files`
-- **Path**: `files/{timestamp}-{filename}`
-- **URL Expiration**: 7 days signed URL
-- **Content Type**: Determined by file type
+Photos go to the `storage-msg` bucket and files to `chat-files`. Both are encrypted on the phone first, stored under a random name with the type `application/octet-stream`, and read through a signed URL that lasts 365 days.
 
 ## Error Handling
 - **Permission Errors**: Shows alerts for denied permissions
 - **Upload Errors**: Handles upload failures gracefully
-- **Decryption Errors**: Handles decryption failures (may show encrypted content)
-- **Network Errors**: Handles connection issues
+- **Decryption Errors**: A message that can't be decrypted shows "Message cannot be decrypted on this device"; the rest of the chat stays usable
+- **Network Errors**: Saved messages stay on screen; a failed send shows an alert and keeps the text
 
 ## Dependencies
 - `expo-router`: Navigation and route parameters
@@ -195,16 +186,17 @@ Everyone in a chat holds the same conversation key, so decrypting a message does
 - `@/utility/handleStorage`: Storage operations
 - `@/utility/securedMessage/secured`: Message encryption
 - `@/utility/securedMessage/MessageSigning`, `SenderSigningKeys`, `PeerKeyPins`: sender signatures and key pins
+- `@/utility/localstorage/snapshot`: Messages saved on the phone
 - `@/utility/session/SessionProvider`: Session and conversation-key context
 - `@/components/ZoomImage`: Image zoom component
+- `@/components/MessageAction`: Reaction and action panel
+- `@/components/EncryptedAttachment`: Photo and file messages
 
 ## UI Components Used
 - `KeyboardAvoidingView`: Keyboard handling
-- `ScrollView`: Message list container
+- `FlatList`: Message list
 - `Box`, `VStack`, `HStack`: Layout components
 - `Text`: Message text display
-- `Image`: Image message display
-- `Input`, `InputField`: Message input
+- `TextInput`: Message input
 - `Pressable`: Touchable buttons
-- `Link`, `LinkText`: File download links
-- `Icon`: File download icon
+- `Icon`: Button icons

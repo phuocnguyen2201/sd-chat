@@ -29,6 +29,9 @@ utility/
 │   ├── MessageSigning.ts            # Per-sender Ed25519 message signatures (security #8c)
 │   ├── SenderSigningKeys.ts         # Publishes this user's signing key, looks up and pins senders' keys
 │   └── VaultBackup.ts               # Passphrase-sealed identity-key backup and recovery (the vault)
+├── localstorage/
+│   ├── snapshot.ts                  # Per-account SQLite copy of the chat list and messages
+│   └── saveRecentChats.ts           # Saves the 10 most recent chats in the background
 ├── session/
 │   └── SessionProvider.tsx          # Session, profile, theme, and conversation-key context
 └── types/
@@ -76,7 +79,7 @@ User profile operations:
 - `getProfile()`: Get profile by user ID
 - `createProfile()`: Create new user profile
 - `updateProfile()`: Update profile fields (displayname, avatar_url)
-- `getAllProfiles()`: Get all user profiles (excluding current user)
+- `getAllProfiles({ search, limit })`: Get user profiles (excluding current user), optionally filtered by name and limited in number
 
 #### `conversationAPI`
 Conversation management:
@@ -98,7 +101,8 @@ Message operations:
 #### `realtimeAPI`
 Real-time subscriptions:
 - `subscribeToMessages()`: Subscribe to new messages in conversation
-- `subscribeToConversations()`: Subscribe to conversation updates
+- `subscribeToConversations()`: Subscribe to new conversations, renames and avatar changes. `onConnectionChange(connected)` reports when realtime connects or drops, so the caller can load what it missed
+- `subscribeToConversationRow()`: Subscribe to one conversation's name and avatar
 
 #### `channelsAndUsersAPI`
 Combined data fetching:
@@ -371,6 +375,27 @@ PQ keys are 2-3.5 KB, over SecureStore's 2048-byte value limit, so `PeerKeyPins.
 - Ciphertext travels as base64 inside JSON, not as a raw binary body: React Native's `fetch` is an XHR polyfill with uneven binary support, and this is the one code path that only runs after a user has already lost everything else.
 - `EXPO_PUBLIC_VAULT_URL` points at the vault. Server side lives outside this repo's app tree, in `sd-chat-vault/` — see `sd-chat-vault/DEPLOY.md`.
 
+### `localstorage/snapshot.ts`
+**Purpose**: The copy of chats kept on the phone, shown before Supabase answers and when there is no internet. One SQLite file per account.
+
+| Table | Holds |
+|---|---|
+| `cache` | Saved data by key: `conversations` (the chat list) and `messages:<conversationId>` (the newest 25 messages) |
+| `snapshots` | Only the ids of chats this phone has held a key for. Linking a device and deleting the account need them. Its message columns are no longer used |
+
+- `readCache(userId, key)`: Returns the saved value, or `null` on any error. It is synchronous on purpose, so a screen has the data in its first render. An async read waited 0.1-0.3 s behind the work of opening the screen.
+- `writeCache(userId, key, value)`: Saves a value. It does nothing if another account has signed in since, so a late response can't land in the wrong file.
+- `SnapShot.deleteSnapshotByConversationId()`: Forgets a chat and its saved messages.
+- `deleteSnapshotDatabase(userId)`: Deletes an account's file.
+
+**Never pass decrypted text to `writeCache`.** Save rows as Supabase returned them.
+
+### `localstorage/saveRecentChats.ts`
+**Export**: `saveRecentChats(userId, rooms)`. Runs after each fetch of the chat list and saves the 10 most recent chats, one at a time.
+- Also gets each chat's conversation key and pins its senders' keys, so the chat can be read offline.
+- Never prompts. A chat whose key is missing or changed is skipped, and the normal warning shows when it's opened.
+- Skips chats that are already up to date, and stops at the first failed fetch.
+
 ### `session/SessionProvider.tsx`
 **Purpose**: React context for session, profile, theme, and conversation-key state. (Note: this section previously documented an older `UserContext.tsx`/`useUser()` API that no longer exists in the codebase; corrected here in passing, not otherwise audited today.)
 
@@ -388,13 +413,12 @@ PQ keys are 2-3.5 KB, over SecureStore's 2048-byte value limit, so `PeerKeyPins.
 - `logout()`: sign out, clear state, redirect to home
 - `setCurrentConversation()` / `getConversationKey()` / `clearCurrentConversation()`: conversation-key context used while a chat room is open
 
-**Hook**: `useUser()`
-- Returns user context
-- Throws error if used outside provider
+**Startup and sign-out**:
+- Opens with the `user` and `profile` saved in AsyncStorage, if their ids match and the profile has a display name. The session is checked with Supabase afterwards.
+- Signs out only when the server rejects the login, when there is no stored session, or on `SIGNED_OUT`. A network error keeps the account. `INITIAL_SESSION` without a session can just mean offline, so it is ignored.
+- **Never await a Supabase call inside `onAuthStateChange`.** On a token refresh the client holds its auth lock until the listener returns, and every query needs that lock, so all requests would hang until the app restarts.
 
-**Navigation Logic**:
-- If user has no `displayname` → `/CompleteProfile`
-- If user has `displayname` → `/tabs/(tabs)/Chat`
+Navigation is decided by [`Bootstrap`](../app/Bootstrap.md).
 
 ### `types/supabse.ts`
 **Purpose**: TypeScript type definitions for Supabase database schema.
@@ -461,9 +485,9 @@ const decrypted = MessageEncryption.decryptMessage(encrypted, conversationKey);
 
 ### User Context
 ```typescript
-import { useUser } from '@/utility/session/UserContext';
+import { useSession } from '@/utility/session/SessionProvider';
 
-const { user, profile, refreshProfile } = useUser();
+const { user, profile, refreshProfile } = useSession();
 ```
 
 ### Storage
@@ -483,6 +507,7 @@ const image = await handleDeviceFilePath.pickImageFromAlbumOrGallery();
 - `@supabase/supabase-js`: Supabase client
 - `@react-native-async-storage/async-storage`: Local storage
 - `expo-secure-store`: Secure key storage
+- `expo-sqlite`: Copy of chats and messages kept on the phone
 - `expo-crypto`: Cryptographic functions
 
 ### Encryption

@@ -58,6 +58,7 @@ FLOWS=(
   maestro/security-backup.yaml
   maestro/change-display-name.yaml
   maestro/change-password.yaml
+  maestro/offline-mode.yaml
 )
 
 run_flow() {

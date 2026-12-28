@@ -129,6 +129,28 @@ The 200-message number now stays flat because `FlatList` renders only the newest
 | Chat list: first render, 50 conversations | 117.5 ms, 4 renders | 121.6 ms, 2.2 renders |
 | Chat list: typing a 6-character search, 50 conversations | 1332.5 ms, 16 renders | 207.9 ms, 9.3 renders |
 
+**Chat screen redesign (2026-12-27):** render counts didn't change (room 4 and 14). Measured on a different machine from the baseline, so compare within this table only.
+
+| Scenario | Mean render time |
+|---|---|
+| Room: first render, 30 messages | 19.9 ms |
+| Room: first render, 200 messages | 20.2 ms |
+| Room: typing 10 characters, 30 messages | 37.9 ms |
+| Chat list: first render, 50 conversations | 91.9 ms |
+| Chat list: typing a 6-character search, 50 conversations | 114.5 ms |
+
+**Saved chats (2026-12-28):** the chat list now renders about once more at first (about 3 renders instead of 2.2), because it shows the saved list and then the server's. The time difference was too small to separate from noise.
+
+## Opening a chat
+Time from opening a chat to its messages, on an Android emulator with a dev build (2026-12-28). A release build hasn't been measured.
+
+| | Time |
+|---|---|
+| Before: waits for Supabase | 0.41-0.67 s |
+| After: shows the messages saved on the phone | about 0.1 s |
+
+The read from SQLite must stay synchronous (`readCache` in the `useState` initializer). An async read waited 90-270 ms behind the work of opening the screen and lost most of the gain.
+
 ## Runtime (Flashlight)
 
 Flashlight reads FPS, CPU per thread and RAM from the device over adb while a Maestro flow drives the app. It reports a 0–100 score per run.
@@ -194,6 +216,8 @@ Sizes are the exported `.hbc` file in bytes, `main` and the branch exported back
 |---|---|---|---|---|
 | 2026-12-04 | lucide icons imported per icon (`lucide-react-native/dist/esm/icons/<name>`), #150 | 11,985,334 | 10,040,288 | 1,945,046 (16%) |
 | 2026-12-04 | emoji-mart-native removed with the composer's 😀 button (the phone keyboard has emoji), #151 | 10,040,288 | 9,492,531 | 547,757 (5.5%) |
+| 2026-12-27 | Chat screen redesign | 9,492,531 | 9,497,748 | -5,217 |
+| 2026-12-28 | Emoji button back, with a small built-in panel and no library; 12 unused packages removed | 9,497,748 | 9,505,910 | -8,162 |
 
 New icons must be imported the same way: `import Trash2Icon from 'lucide-react-native/dist/esm/icons/trash-2'`. The file name is the kebab-case icon name on lucide.dev, and `types/lucide-icons.d.ts` types it. One import from the package root brings all icons back.
 

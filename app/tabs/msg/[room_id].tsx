@@ -29,6 +29,7 @@ import {
 import { resolveSenderKeys, type SenderKey } from '@/utility/securedMessage/SenderSigningKeys';
 import { PeerKeyPins } from '@/utility/securedMessage/PeerKeyPins';
 import { automationLocatorsDataState } from '@/constants/automationLocatorsDataState';
+import { messagesCacheKey, readCache, writeCache } from '@/utility/localstorage/snapshot';
 import { conversationAPI, messageAPI, reactionAPI, realtimeAPI } from '@/utility/messages';
 import {
   Popover,
@@ -90,7 +91,13 @@ export default function ChatScreen() {
 
   const userId = user?.id ?? null;
 
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Starts with what the phone has saved; the server's answer replaces it.
+  const savedMessages = () =>
+    (userId && conversation_id && readCache<Message[]>(userId, messagesCacheKey(conversation_id))) || [];
+  const [messages, setMessages] = useState<Message[]>(savedMessages);
+  const shownConversationId = useRef(userId ? conversation_id : undefined);
+  // The conversation whose messages came from the server, not only from the phone.
+  const [syncedConversationId, setSyncedConversationId] = useState<string | null>(null);
   // Newest first, for the inverted list.
   const listData = useMemo(() => [...messages].reverse(), [messages]);
 
@@ -276,7 +283,7 @@ export default function ChatScreen() {
 
   // Load messages
   useEffect(() => {
-    if (!conversation_id) return;
+    if (!conversation_id || !userId) return;
 
     let isMounted = true;
     // Inserts that land while a load is in flight: its result may not have them.
@@ -295,6 +302,7 @@ export default function ChatScreen() {
         }
 
         if (isMounted && data) {
+          setSyncedConversationId(conversation_id ?? null);
           const loaded = data as Message[];
           const loadedIds = new Set(loaded.map((m) => m.id));
           setMessages((prev) => [
@@ -305,6 +313,13 @@ export default function ChatScreen() {
       } catch (error) {
         console.error('Error in loadMessages:', error);
       }
+    }
+
+    // Another chat opened in this same screen (a notification tap).
+    if (shownConversationId.current !== conversation_id) {
+      shownConversationId.current = conversation_id;
+      setMessages(savedMessages());
+      setSyncedConversationId(null);
     }
 
     loadMessages();
@@ -413,7 +428,14 @@ export default function ChatScreen() {
         channel.unsubscribe();
       }
     };
-  }, [conversation_id]);
+  }, [conversation_id, userId]);
+
+  // Keep the phone's copy current, including edits, deletes and reactions.
+  useEffect(() => {
+    if (!userId || !conversation_id || syncedConversationId !== conversation_id) return;
+    const rows = messages.filter((m) => m.conversation_id === conversation_id).slice(-25);
+    writeCache(userId, messagesCacheKey(conversation_id), rows);
+  }, [messages, syncedConversationId, conversation_id, userId]);
 
   // Check each message's sender signature (security #8c).
   useEffect(() => {
@@ -799,19 +821,21 @@ export default function ChatScreen() {
         }
       }
       else {
-        const { error } = await supabase.from('messages').insert([
-          buildSignedMessageRow({
-            conversationId: conversation_id,
-            senderId: userId,
-            messageType: 'text',
-            envelope: encryptedMSG,
-          }),
-        ]);
+        const row = buildSignedMessageRow({
+          conversationId: conversation_id,
+          senderId: userId,
+          messageType: 'text',
+          envelope: encryptedMSG,
+        });
+        const { error } = await supabase.from('messages').insert([row]);
 
           if (error) {
           console.warn('Error sending message', error.message);
           Alert.alert('Error', 'Failed to send message');
         } else {
+          // Shown now: the realtime copy is late, or missed right after a reconnect.
+          const sent: Message = { ...row, created_at: new Date().toISOString(), displayname: profile?.displayname ?? '', reactions: [], files: [] };
+          setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
           return true;
         }
     }

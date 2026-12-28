@@ -70,7 +70,8 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
         console.error('Error fetching profile:', profileError);
         return null;
       }
-      setProfile(profileData?.[0]);
+      // No row can also mean the login wasn't refreshed yet: keep what we have.
+      if (profileData?.[0]) setProfile(profileData[0]);
       return profileData?.[0] || [];
     } catch (error) {
       console.error('Error in fetchProfile:', error);
@@ -139,8 +140,29 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     if (isInitializing.current) return;
     isInitializing.current = true;
 
+    /*
+      Open with the account saved at the last launch, so a slow or missing
+      connection doesn't hold up the app. The session check below still runs
+      and signs out if the server rejects the login.
+    */
+    const restoreSavedAccount = async () => {
+      try {
+        const [savedUser, savedProfile] = (await AsyncStorage.multiGet(['user', 'profile'])).map(([, value]) =>
+          value ? JSON.parse(value) : null
+        );
+        if (!savedUser?.id || savedProfile?.id !== savedUser.id || !savedProfile.displayname) return;
+        setUser(savedUser);
+        setProfile(savedProfile);
+        setLoading(false);
+        setInitialized(true);
+      } catch (error) {
+        console.warn('Could not restore the saved account:', error);
+      }
+    };
+
     const initializeSession = async () => {
       setLoading(true);
+      await restoreSavedAccount();
       
       try {
         // Check for existing session
@@ -155,14 +177,22 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
           */
           if (isAuthApiError(error)) {
             await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+            setUser(null);
+            setProfile(null);
           } else {
+            // The saved account, if there is one, stays open for reading.
             console.warn('Could not restore the session:', error.message);
           }
-          setUser(null);
           return;
         }
 
+        if (!session) {
+          setUser(null);
+          setProfile(null);
+        }
+
         if (session?.user) {
+          if (session.user.id !== userIdRef.current) setProfile(null);
           setUser(session.user);
           RememberedAccounts.saveSession(session).catch(() => {});
           const profileData = await fetchProfile(session.user.id);
@@ -214,7 +244,8 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
 
           setUser(session.user);
           fetchProfile(session.user.id);
-        } else {
+        } else if (event === 'SIGNED_OUT') {
+          // Any other event without a session only means it couldn't be refreshed (offline).
           setUser(null);
           setProfile(null);
           setConversationKey(null);
@@ -239,8 +270,9 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     }).catch((error) => console.warn('Could not save the account card:', error));
   }, [user?.id, user?.email, profile]);
 
-  // Persist user to AsyncStorage
+  // Persist user to AsyncStorage. Not before the saved one has been read.
   useEffect(() => {
+    if (!initialized) return;
     if (user) {
       AsyncStorage.setItem('user', JSON.stringify(user)).catch((err) => {
         console.warn('Failed to store user:', err);
@@ -250,10 +282,11 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
         console.warn('Failed to remove user:', err);
       });
     }
-  }, [user]);
+  }, [user, initialized]);
 
   // Persist profile to AsyncStorage
   useEffect(() => {
+    if (!initialized) return;
     if (profile) {
       AsyncStorage.setItem('profile', JSON.stringify(profile)).catch((err) => {
         console.warn('Failed to store profile:', err);
@@ -263,7 +296,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
         console.warn('Failed to remove profile:', err);
       });
     }
-  }, [profile]);
+  }, [profile, initialized]);
 
   // Fetch theme mode from persistent storage
   const fetchThemeMode = useCallback(async () => {

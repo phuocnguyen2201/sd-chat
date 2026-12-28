@@ -2,12 +2,12 @@ import { Avatar, AvatarBadge, AvatarFallbackText, AvatarImage } from '@/componen
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text } from '@/components/ui/text';
 import { conversationAPI, profileAPI, realtimeAPI } from '@/utility/messages';
 import { VStack } from '@/components/ui/vstack';
-import { Pressable, ScrollView, Alert, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input, InputField } from '@/components/ui/input';
 import { useSession } from '@/utility/session/SessionProvider';
@@ -30,7 +30,9 @@ import CreateGroupChat from '@/components/CreateGroupChat';
 import { Conversation, UserProfile } from '@/utility/types/supabse';
 import { utilityFunction } from '@/utility/handleStorage';
 import { Button, ButtonText } from '@/components/ui/button';
-import { createSnapshotTable, SnapShot } from '@/utility/localstorage/snapshot';
+import { supabase } from '@/utility/connection';
+import { CONVERSATIONS_CACHE, createSnapshotTable, readCache, SnapShot, writeCache } from '@/utility/localstorage/snapshot';
+import { saveRecentChats } from '@/utility/localstorage/saveRecentChats';
 import { automationLocatorsDataState } from '@/constants/automationLocatorsDataState';
 import {
   AlertDialog,
@@ -58,6 +60,9 @@ export default function Chat() {
   const [listUser, setListUser] = useState<UserProfile[]>([]);
   const [listChatRooms, setListChatRooms] = useState<Conversation[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // Counts returns of the connection: each one reloads the chats and the people.
+  const [reconnects, setReconnects] = useState(0);
+  const wasOffline = useRef(false);
   const insets = useSafeAreaInsets();
 
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
@@ -70,23 +75,21 @@ export default function Chat() {
     try {
 
       const { data } = await conversationAPI.getConversations();
+      // Offline: keep the list that is on screen.
+      if (!data) return;
+      // Without a valid login the server returns no rows instead of an error.
+      if (data.length === 0 && !(await supabase.auth.getSession()).data.session) return;
 
-      //compared with local snapshot and only save new conversations to local storage to optimize performance
+      setListChatRooms(data);
+      writeCache(userId, CONVERSATIONS_CACHE, data);
+      saveRecentChats(userId, data);
+
+      // The ids of every chat this phone has held a key for: linking a device
+      // and deleting the account need them.
       const storedSnapshots = await SnapShot.getMessagesSnapshot();
       const storedSnapshotIds = new Set(storedSnapshots.map((snap) => snap.conversation_id)); // Use Set for O(1)
-      const newConversations = data?.filter((conv: any) => !storedSnapshotIds.has(conv.id)) || [];
-
-      // stroe new conversations to local storage for snapshot
-      await Promise.all(
-          newConversations.map((item) =>
-              SnapShot.saveMessageSnapshot(
-                  item.id,
-                  JSON.stringify(item.messages),
-                  item.messages?.[item.messages.length - 1]?.content || ''
-              )
-          )
-      );
-      setListChatRooms(data || []);
+      const newConversations = data.filter((conv) => !storedSnapshotIds.has(conv.id));
+      await Promise.all(newConversations.map((item) => SnapShot.saveMessageSnapshot(item.id, '', '')));
     } catch (error) {
       console.error('Error fetching chat rooms:', error);
     }
@@ -382,13 +385,20 @@ export default function Chat() {
   useEffect(() => {
     if (!userId) return;
     createSnapshotTable();
-    
-    fetchChatRooms();
+
+    // Show what the phone has right away; the fetch on focus replaces it.
+    setListChatRooms(readCache<Conversation[]>(userId, CONVERSATIONS_CACHE) ?? []);
+
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') fetchChatRooms();
+    });
 
     const subscription = realtimeAPI.subscribeToConversations(
       userId,
       (newConversation) => {
-        setListChatRooms((prevRooms: any) => [newConversation, ...prevRooms]);
+        setListChatRooms((prevRooms) =>
+          prevRooms.some((room) => room.id === newConversation.id) ? prevRooms : [newConversation, ...prevRooms]
+        );
       },
       // A member renamed the group or changed its avatar (#176).
       (updated) => {
@@ -399,13 +409,25 @@ export default function Chat() {
               : room
           )
         );
+      },
+      (connected) => {
+        if (connected && wasOffline.current) setReconnects((n) => n + 1);
+        wasOffline.current = !connected;
       }
     );
 
     return () => {
+      appState.remove();
       subscription.unsubscribe();
     };
   }, [userId]);
+
+  // On open, and again on every return from a chat.
+  useFocusEffect(
+    useCallback(() => {
+      if (userId) fetchChatRooms();
+    }, [userId, reconnects])
+  );
 
   // The users bar loads a few people; a search asks the server, so everyone
   // outside those few can still be found.
@@ -422,7 +444,7 @@ export default function Chat() {
     return () => {
       stale = true;
     };
-  }, [userId, searchQuery]);
+  }, [userId, searchQuery, reconnects]);
 
   // Derived in render, not copied into state by an effect, so a search is one
   // render instead of two (#153).
@@ -685,6 +707,7 @@ export default function Chat() {
 
       ConversationKeyManager.clear(userId, conversationId);
       await SnapShot.deleteSnapshotByConversationId(conversationId);
+      fetchChatRooms(); // also takes it out of the list saved on the phone
     } catch (error) {
       console.error('Error deleting chat:', error);
       Alert.alert('Error', 'Failed to delete chat');

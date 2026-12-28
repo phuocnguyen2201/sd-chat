@@ -621,3 +621,7 @@ See progress.md (2026-09-26). To verify on a new APK:
 - Web export fails: `expo-sqlite` needs `wasm` in Metro `assetExts` (`metro.config.js`).
 - `expo-doctor`: two versions of react-native-screens (4.25.2 and 4.28.0 under expo-router), `edgeToEdgeEnabled` no longer allowed in app.json, 10 packages behind SDK 56, Hermes memory regression (fixed in SDK 57).
 - Run a fresh native build after the package cleanup.
+
+## Offline mode: left to check (2026-12-28)
+- On a device with an expired login token, sign-out and account switch (unit tests only), iOS, a release build, and `offline-mode` in CI.
+- Not built: sending later, saved photos/files, more than 25 messages per chat, an offline banner.

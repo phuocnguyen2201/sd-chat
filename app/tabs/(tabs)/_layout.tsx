@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useSession } from '@/utility/session/SessionProvider';
@@ -20,7 +20,7 @@ function TabBarIcon(props: {
 }
 
 export default function TabLayout() {
-  const { user, profile } = useSession();
+  const { user, profile, initialized, loading } = useSession();
   const headerShown = useClientOnlyValue(false, true);
   const [keyVerified, setKeyVerified] = useState(false);
 
@@ -54,6 +54,16 @@ export default function TabLayout() {
       cancelled = true;
     };
   }, [user?.id, profile?.public_key]);
+
+  /*
+    The app opens with the saved account before the server has confirmed the
+    login. If the login turns out to be rejected, leave the chats.
+  */
+  useEffect(() => {
+    if (!initialized || loading || user) return;
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+  }, [initialized, loading, user]);
 
   if (!keyVerified) {
     return null;

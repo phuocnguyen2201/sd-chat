@@ -37,11 +37,14 @@ jest.mock('@/utility/messages', () => ({
 }));
 jest.mock('@/utility/localstorage/snapshot', () => ({
   createSnapshotTable: () => undefined,
+  readCache: () => null,
+  writeCache: async () => undefined,
   SnapShot: {
     getMessagesSnapshot: async () => [],
     saveMessageSnapshot: async () => undefined,
   },
 }));
+jest.mock('@/utility/localstorage/saveRecentChats', () => ({ saveRecentChats: async () => undefined }));
 jest.mock('@/utility/handleStorage', () => ({ utilityFunction: { buildFileUrl: () => '' } }));
 jest.mock('@/utility/connection', () => ({ supabase: {} }));
 jest.mock('@/utility/securedMessage/ConversationKeyResolver', () => ({
@@ -54,7 +57,10 @@ jest.mock('expo-notifications', () => ({
   addNotificationReceivedListener: () => ({ remove: () => undefined }),
   addNotificationResponseReceivedListener: () => ({ remove: () => undefined }),
 }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn() },
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('@/components/CreateGroupChat', () => () => null);
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

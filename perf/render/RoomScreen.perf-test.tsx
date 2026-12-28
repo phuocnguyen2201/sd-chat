@@ -68,6 +68,11 @@ jest.mock('@/utility/messages', () => ({
   reactionAPI: {},
   realtimeAPI: { subscribeToConversationRow: () => ({}) },
 }));
+jest.mock('@/utility/localstorage/snapshot', () => ({
+  messagesCacheKey: (id: string) => id,
+  readCache: () => null,
+  writeCache: async () => undefined,
+}));
 jest.mock('@/utility/handleStorage', () => ({
   storageAPIs: {},
   filesAPI: {},

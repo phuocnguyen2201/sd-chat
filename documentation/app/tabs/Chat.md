@@ -8,7 +8,7 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 ## Features
 
 ### User List
-- **Horizontal Scrollable List**: Displays all available users (excluding the current user) in a horizontal scrollable view
+- **Horizontal Scrollable List**: Shows up to 15 users (excluding the current user). Searching asks the server, so anyone outside those 15 can still be found
 - **User Avatars**: Shows user avatars with fallback text (first 2 characters of display name)
 - **Availability Indicator**: Displays a green avatar badge; this is a visual indicator, not a documented presence subscription.
 - **Start New Chat**: Tap on any user to start or continue a conversation
@@ -16,21 +16,27 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 ### Conversation List
 - **Conversation Display**: Shows all conversations the user is part of
 - **Participant Information**: Displays the other participant's name and avatar
-- **Last Message Preview**: Shows the last message content or type (Text/Image/File)
-- **Timestamp**: Displays the time of the last message
+- **Last Message Preview**: Shows the last message's `content` as stored. For encrypted messages that is ciphertext (known issue)
+- **Timestamp**: Displays the time the conversation was created, not the last message (known issue)
 - **Empty State**: Shows a message when no conversations exist
 
 ### Search Functionality
-- **Real-time Search**: Filters both users and conversations as you type
+- **Search**: Filters users and conversations 150 ms after typing stops
 - **Search Criteria**:
-  - Users: Filters by display name
-  - Conversations: Filters by participant name or last message content
+  - Users: Display name, searched on the server
+  - Conversations: Participant name. The stored last message is also compared, but it is ciphertext, so message text can't be searched
+
+### Saved List and Refresh
+- The list saved on the phone is shown first, then replaced by the server's.
+- The list is fetched each time the screen gets focus, when the app returns to the foreground, when a notification arrives, and when the realtime connection comes back. A reconnect also reloads the users bar.
+- If a fetch fails, the list on screen stays. An empty answer without a valid login counts as a failure too, because the server then returns no rows instead of an error.
+- After each fetch, `saveRecentChats()` saves the messages of the 10 most recent chats in the background, so they open at once and can be read offline.
 
 ### Delete Chat (added 2026-09-16, commit `4e02cce`)
 - Long-pressing a conversation row (`onLongPress`) selects it (`activeChatId`) and reveals an inline "Delete chat" row below it, instead of navigating.
 - Tapping elsewhere on the screen (a `Pressable` wrapping the whole tab) or tapping the same row again clears the selection.
 - Tapping "Delete chat" opens a confirmation `AlertDialog` ("This removes the chat from your list. The other participant keeps their copy.").
-- On confirm, `handleDeleteChat()` calls `conversationAPI.leaveConversation(conversationId, userId)` (`utility/messages.ts`) — deletes only the current user's `conversation_participants` row, then removes the room from local state, clears its cached key (`ConversationKeyManager.clear`), and deletes its local snapshot (`SnapShot.deleteSnapshotByConversationId`). This is a leave-for-me action, not delete-for-everyone: the other participant's copy and the message history are untouched.
+- On confirm, `handleDeleteChat()` calls `conversationAPI.leaveConversation(conversationId, userId)` (`utility/messages.ts`) — deletes only the current user's `conversation_participants` row, then removes the room from local state, clears its cached key (`ConversationKeyManager.clear`), deletes its saved messages (`SnapShot.deleteSnapshotByConversationId`), and fetches the list again so the saved list no longer has it. This is a leave-for-me action, not delete-for-everyone: the other participant's copy and the message history are untouched.
 - The delete-chat row's `testID` is `automationLocatorsDataState.homeScreen.deleteChatButton`.
 
 ### Push Notifications
@@ -39,28 +45,26 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 
 ### Real-time Updates
 - **Conversation Subscriptions**: Subscribes to real-time conversation updates
-- **New Conversation Detection**: Automatically adds new conversations to the list when created
+- **New Conversation Detection**: Adds new conversations to the list when created, without duplicates
+- **Renames**: A group's new name or avatar shows without a reload
+- **Reconnects**: Realtime doesn't replay what was missed, so the list is fetched again
 
 ## Key Components
 
 ### State Management
 - `userId`: Current user's ID
-- `listUser`: List of all available users
+- `listUser`: Users shown in the users bar (at most 15)
 - `listChatRooms`: List of all conversations
-- `searchQuery`: Current search input
-- `filteredChatRooms`: Filtered conversation list based on search
-- `filteredUsers`: Filtered user list based on search
-- `newChat`: Tracks newly created conversations
+- `searchQuery`: Current search text
+- `filteredChatRooms`, `filteredUsers`: Derived from the above with `useMemo`, not state
+- `reconnects`: Counts returns of the realtime connection; each one reloads the chats and the users bar
 
 ### Key Functions
 
-#### `fetchUsers()`
-Fetches all user profiles from the database (excluding current user).
-
 #### `fetchChatRooms()`
-Retrieves all conversations for the current user, including participant information and last message.
+Retrieves all conversations for the current user, including participant information and last message. Saves the result on the phone and starts `saveRecentChats()`.
 
-#### `getConversationKeyForOtherParticipants()`
+#### `lookupConversationKey()`
 - Retrieves or unwraps the conversation encryption key
 - Checks cache first for performance
 - Falls back to database if not cached
@@ -101,6 +105,7 @@ When a user taps on a conversation or user:
 ## Dependencies
 - `expo-router`: Navigation
 - `@/utility/messages`: API functions
+- `@/utility/localstorage/snapshot`, `saveRecentChats`: Saved list and messages
 - `@/utility/session/SessionProvider`: Session and conversation-key context
 - `@/utility/push-notification/push-Notification`: Push notification handling
 - `@/utility/securedMessage/secured`: Message encryption

@@ -37,6 +37,8 @@ function ensureTables(db: SQLite.SQLiteDatabase): void {
         display_name TEXT NOT NULL
     )`
   );
+  // What the screens show before Supabase answers, or with no internet.
+  db.execSync(`CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, data TEXT NOT NULL)`);
 }
 
 /** Called by SessionProvider whenever the signed-in account changes. */
@@ -89,6 +91,40 @@ export const createSnapshotTable = async () => {
     console.warn('Message cache not ready:', error);
   }
 };
+
+export const CONVERSATIONS_CACHE = 'conversations';
+export const messagesCacheKey = (conversationId: string) => `messages:${conversationId}`;
+
+/**
+ * What was last saved under `key` for this account, or null. Synchronous, so a
+ * screen has it in its first render; an async read waits 0.1-0.3 s behind the
+ * work of opening the screen.
+ */
+export function readCache<T>(userId: string, key: string): T | null {
+  if (userId !== currentUserId) return null;
+  try {
+    const row = db().getFirstSync<{ data: string }>(`SELECT data FROM cache WHERE key = ?`, [key]);
+    return row ? JSON.parse(row.data) : null;
+  } catch (error) {
+    console.warn('Could not read the message cache:', error);
+    return null;
+  }
+}
+
+/**
+ * Save rows exactly as Supabase returned them: messages stay ciphertext, never
+ * pass decrypted text. Ignored once another account is signed in, so a late
+ * response can't land in that account's file.
+ */
+export async function writeCache(userId: string, key: string, value: unknown): Promise<void> {
+  if (userId !== currentUserId) return;
+  try {
+    await db().runAsync(`INSERT OR REPLACE INTO cache (key, data) VALUES (?, ?)`, [key, JSON.stringify(value)]);
+  } catch (error) {
+    console.warn('Could not write the message cache:', error);
+  }
+}
+
 export const SnapShot = {
 
     async saveMessageSnapshot(conversation_id: string, snapshot_data: string, last_message: string): Promise<SQLiteRunResult> {
@@ -98,6 +134,7 @@ export const SnapShot = {
         );
     },
     async deleteSnapshotByConversationId(conversation_id: string): Promise<SQLiteRunResult> {
+        await db().runAsync(`DELETE FROM cache WHERE key = ?`, [messagesCacheKey(conversation_id)]);
         return db().runAsync(
             `DELETE FROM snapshots WHERE conversation_id = ?`,
             [conversation_id]

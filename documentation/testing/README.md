@@ -5,7 +5,7 @@ The project has two layers of tests:
 
 | Layer | Tool | What it covers | Where |
 |---|---|---|---|
-| Unit | Jest (`jest-expo` preset) | Encryption, key handling, and upload code in `utility/`, with Supabase and native modules mocked | `utility/**/__tests__/*.test.ts` |
+| Unit | Jest (`jest-expo` preset) | Encryption, key handling, uploads, the session and the copy of chats kept on the phone, with Supabase and native modules mocked | `utility/**/__tests__/*.test.ts(x)` |
 | End-to-end | Maestro | The real release APK on an Android emulator, against the real Supabase project | `maestro/*.yaml` |
 
 Performance (crypto timing, render regressions, runtime FPS/CPU/RAM, bundle size) has its own page: [performance.md](performance.md).
@@ -122,6 +122,26 @@ Tests `senderVerifies`, which runs before a notification shows any text:
 - unsigned messages pass while no cutoff is set;
 - a tampered message is refused.
 
+### `session/__tests__/OfflineStart.test.tsx`: opening the app without internet
+- The app opens with the saved account straight away, without waiting for the session check.
+- Offline it stays open, with a valid or an expired login, and the account is still saved for the next launch.
+- It signs out when the server rejects the login, when there is no stored session, and when the server ends the session later.
+- A saved profile that belongs to another account isn't used.
+
+### `session/__tests__/TokenRefreshDeadlock.test.tsx`: requests after a token refresh
+Uses the real Supabase client. Requests must still work after the login token is refreshed. They used to hang because the auth listener awaited a query.
+
+### `localstorage/__tests__/snapshot.test.ts`: chats saved on the phone
+Runs against a real SQLite database (`node:sqlite`), so it needs Node 22.13 or newer.
+- Reading returns what was saved last, and damaged data counts as nothing saved.
+- Accounts never mix, even when a response arrives after a switch.
+- Deleting a chat forgets that chat's messages only.
+
+### `localstorage/__tests__/saveRecentChats.test.ts`: saving recent chats
+- Saves the 10 most recent chats and skips empty ones.
+- Doesn't fetch a chat that is up to date, or one whose key changed.
+- Stops at the first failure and works again next time.
+
 ## End-to-end tests (Maestro)
 Flows live in `maestro/`. `.github/scripts/run-maestro.sh` runs them in a fixed order against the release APK. The flows share state (the signed-in account and the open chat), so the order matters.
 
@@ -133,7 +153,9 @@ Each run:
 
 The chat flows need two seeded users in the database, **"Android Simulator"** and **"Testing"**. `search-bar` finds the first and checks that the second disappears.
 
-**Run in CI, in this order:** `send-messages`, `send-reaction`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`.
+**Run in CI, in this order:** `send-messages`, `send-reaction`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`, `offline-mode`.
+
+**`offline-mode`** turns on airplane mode, restarts the app, and checks that the chat list and a saved message show, and that a message that can't be sent stays in the input. Back online, it sends that same text. It runs last and always turns airplane mode off, even when it fails. Android only: Maestro can't set airplane mode on iOS. It passes on an emulator with a dev build but hasn't run in CI yet.
 
 **Run by hand only:**
 
