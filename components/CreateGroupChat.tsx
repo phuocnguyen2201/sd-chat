@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Pressable, ScrollView } from 'react-native';
+import { Modal, Pressable, ScrollView } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
+import { Heading } from '@/components/ui/heading';
+import { StatusText } from '@/components/StatusText';
+import { RecipientOption } from '@/components/RecipientOption';
 import { VStack } from '@/components/ui/vstack';
 import { HStack } from '@/components/ui/hstack';
 import { Button, ButtonText } from '@/components/ui/button';
@@ -94,15 +97,18 @@ export default function ForwardMessage({
   if (!isOpen) return null;
 
   return (
-    <>
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable
-        className="absolute inset-0 z-40"
+        className="absolute inset-0"
+        // A tap outside closes it; screen readers have Cancel.
+        accessible={false}
+        importantForAccessibility="no"
         onPress={onClose}
-        style={{ pointerEvents: 'auto' }}
+        style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
       />
 
       <Box className="absolute left-4 right-4 top-20 bg-white dark:bg-gray-900 dark:border dark:border-gray-700 rounded-lg shadow-lg z-50 p-4">
-        <Text className="text-lg font-semibold mb-2">Create Group Chat</Text>
+        <Heading size="md" className="mb-2">Create Group Chat</Heading>
 
         <Text className="text-sm text-gray-600 dark:text-gray-400 mb-2">Choose recipients</Text>
         <Box>
@@ -114,14 +120,13 @@ export default function ForwardMessage({
                         profiles.map((p) => {
                         const isSelected = selected.includes(p.id);
                         return (
-                            <Pressable
+                            <RecipientOption
                                 key={p.id}
+                                name={p.displayname || p.username || ''}
+                                username={p.username}
+                                selected={isSelected}
                                 onPress={() => toggleSelect(p.id)}
-                                className={`p-2 rounded-lg ${isSelected ? 'bg-blue-100 dark:bg-blue-900' : 'bg-white dark:bg-gray-900'}`}
-                                >
-                                <Text className="text-sm font-medium">{p.displayname || p.username}</Text>
-                                <Text className="text-xs text-gray-500">@{p.username}</Text>
-                            </Pressable>
+                            />
                         );
                         })
                     )}
@@ -129,7 +134,7 @@ export default function ForwardMessage({
             </ScrollView>
         </Box>
 
-        {error && <Text className="text-red-500 mb-2">{error}</Text>}
+        {error && <StatusText message={error} className="text-red-700 dark:text-red-400 mb-2" />}
 
         <HStack space="sm" className="justify-end">
           <Button variant="outline" action="secondary" size="sm" onPress={onClose}>
@@ -140,6 +145,6 @@ export default function ForwardMessage({
           </Button>
         </HStack>
       </Box>
-    </>
+    </Modal>
   );
 }

@@ -51,6 +51,7 @@ import { MessageAction } from '@/components/MessageAction';
 import ForwardMessage from '@/components/ForwardMessage';
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { Files, Message } from '@/utility/types/supabse';
+import { announce } from '@/utility/announce';
 
 /**
  * Chat Room Screen
@@ -136,6 +137,9 @@ export default function ChatScreen() {
     key: null,
     byMessage: new Map(),
   });
+  // Messages from others that arrived while this chat is open, for a screen
+  // reader to say once their sender has been checked.
+  const toAnnounce = useRef(new Set<string>());
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -259,6 +263,10 @@ export default function ChatScreen() {
           headerRight: () => (
             <Pressable
               testID={automationLocatorsDataState.chatScreen.editChatRoomButton}
+              accessibilityRole="button"
+              accessibilityLabel="Edit chat"
+              hitSlop={6}
+              style={{ minWidth: 44, minHeight: 36 }}
               onPress={() => {
                 router.push({
                       pathname: '/tabs/msg/ChatRoomEditing',
@@ -269,7 +277,7 @@ export default function ChatScreen() {
                     });
               
               }}
-              className="px-3 py-1 bg-blue-500 rounded-lg"
+              className="px-3 py-1 items-center justify-center bg-blue-600 rounded-lg"
             >
               <Icon as={MoveRightIcon} size="md" className="text-white" />
             </Pressable>
@@ -344,6 +352,7 @@ export default function ChatScreen() {
               const row = newMsg.data as Message & { profiles?: { displayname?: string | null } };
               const msg: Message = { ...row, displayname: row.profiles?.displayname ?? '' };
               if (msg.id) arrived.add(msg.id);
+              if (msg.id && msg.sender_id !== userId) toAnnounce.current.add(msg.id);
               setMessages((prev) =>
                 prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
               );
@@ -488,6 +497,25 @@ export default function ChatScreen() {
   }, [messages, userId, trustedKeysVersion]);
 
   useEffect(() => {
+    for (const id of [...toAnnounce.current]) {
+      const m = messages.find((msg) => msg.id === id);
+      if (m && !signatureStates[id]) continue; // Not checked yet.
+      toAnnounce.current.delete(id);
+      if (!m || !conversationKey || !navigation.isFocused() || AppState.currentState !== 'active') continue;
+      const body =
+        m.message_type === 'text'
+          ? decryptCached(m, conversationKey)
+          : m.message_type?.includes('image')
+            ? 'sent a photo'
+            : 'sent a file';
+      const warning = signatureStates[id] === 'invalid' ? ". Couldn't verify who sent this" : '';
+      announce(`${m.displayname?.trim() || 'New message'}: ${body}${warning}`);
+    }
+    // decryptCached only reads refs and its arguments.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signatureStates, messages, conversationKey]);
+
+  useEffect(() => {
     if (!messageToDelete || !conversation_id) return;
     if(conversation_id && messages?.length && messageToDelete) {
       //Ignore it the purpoe is to redener the messageToDelete.
@@ -510,6 +538,7 @@ export default function ChatScreen() {
 
       // Only once the server has actually removed it.
       setMessages((prev) => prev.filter((msg) => msg.id !== messageId));
+      announce('Message deleted');
     } catch (error) {
       console.error('Error in handleDeleteMessage:', error);
       Alert.alert('Error', 'Failed to delete message');
@@ -681,6 +710,8 @@ export default function ChatScreen() {
           file={data}
           conversationKey={conversationKey}
           kind="image"
+          sender={senderLabel(m)}
+          optionProps={messageOptionProps(m)}
           onPressImage={(uri) => {
             setActiveImageUrl(uri);
             setModalVisible(true);
@@ -701,7 +732,13 @@ export default function ChatScreen() {
           file={data}
           conversationKey={conversationKey}
           kind="file"
+          sender={senderLabel(m)}
+          optionProps={messageOptionProps(m)}
           isCurrentUser={isCurrentUser}
+          onLongPress={() => {
+            setShowReaction(true);
+            setActiveMessage(m.id ?? '');
+          }}
         />
       );
     }
@@ -818,6 +855,7 @@ export default function ChatScreen() {
           Alert.alert('Error', 'Failed to edit message');
         } else {
           setEditing(null);
+          announce('Message edited');
           return true;
         }
       }
@@ -837,6 +875,7 @@ export default function ChatScreen() {
           // Shown now: the realtime copy is late, or missed right after a reconnect.
           const sent: Message = { ...row, created_at: new Date().toISOString(), displayname: profile?.displayname ?? '', reactions: [], files: [] };
           setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
+          announce('Message sent');
           return true;
         }
     }
@@ -927,10 +966,11 @@ export default function ChatScreen() {
   if (keyError) {
     return (
       <Box className="flex-1 bg-white dark:bg-black items-center justify-center p-4">
-        <Text className="text-red-500 text-center mb-4">{keyError}</Text>
+        <Text className="text-red-700 dark:text-red-400 text-center mb-4">{keyError}</Text>
         <Pressable
+          accessibilityRole="button"
           onPress={() => router.back()}
-          className="bg-blue-500 px-4 py-2 rounded-lg"
+          className="min-h-12 justify-center bg-blue-600 px-4 py-2 rounded-lg"
         >
           <Text className="text-white">Go Back</Text>
         </Pressable>
@@ -942,7 +982,7 @@ export default function ChatScreen() {
   if (!conversationKey || currentConversationId !== conversation_id) {
     return (
       <Box className="flex-1 bg-white dark:bg-black items-center justify-center">
-        <Text className="text-gray-400">Loading conversation...</Text>
+        <Text className="text-gray-600 dark:text-gray-400">Loading conversation...</Text>
       </Box>
     );
   }
@@ -950,7 +990,7 @@ export default function ChatScreen() {
   if (!userId) {
     return (
       <Box className="flex-1 bg-white dark:bg-black items-center justify-center">
-        <Text className="text-gray-400">Please log in to view messages</Text>
+        <Text className="text-gray-600 dark:text-gray-400">Please log in to view messages</Text>
       </Box>
     );
   }
@@ -961,6 +1001,25 @@ export default function ChatScreen() {
       return decryptCached(message, conversationKey);
     }
     return '';
+  };
+
+  // What a screen reader says before the message: who sent it.
+  const senderLabel = (m: Message): string => {
+    const name = m.sender_id === userId ? 'You' : m.displayname?.trim() ?? '';
+    return m.is_forward ? `${name} forwarded`.trim() : name;
+  };
+
+  // Long press can't be found with a screen reader, so the same menu is also a
+  // custom action on the message.
+  const messageOptionProps = (m: Message) => {
+    const isOpen = showReaction && activeMessage === m.id;
+    return {
+      accessibilityActions: [{ name: 'options', label: isOpen ? 'Close message options' : 'Message options' }],
+      onAccessibilityAction: () => {
+        setShowReaction(!isOpen);
+        setActiveMessage(isOpen ? '' : m.id ?? '');
+      },
+    };
   };
 
   //Get message preview for forwarding
@@ -996,7 +1055,7 @@ export default function ChatScreen() {
       >
         {messages.length === 0 ? (
           <Box className="flex-1 items-center mt-12">
-            <Text className="text-gray-400 text-center">
+            <Text className="text-gray-600 dark:text-gray-400 text-center">
               No messages yet — start a conversation!
             </Text>
           </Box>
@@ -1031,6 +1090,10 @@ export default function ChatScreen() {
 
               return (
                 <Pressable
+                  // A touch target only. As an accessibility element it would
+                  // hide the attachment, reactions and menu inside it.
+                  accessible={false}
+                  importantForAccessibility="no"
                   onLongPress={() => {
                     setShowReaction(true);
                     setActiveMessage(m.id ?? '');
@@ -1074,16 +1137,24 @@ export default function ChatScreen() {
                   {/*Display username*/}
                   { shouldShowUsername ?  
                     <Box className={'flex-row mb-2 justify-start'}> 
-                      <Text className="text-xs text-gray-500">{m.displayname}</Text>
+                      <Text className="text-xs text-gray-600 dark:text-gray-400">{m.displayname}</Text>
                     </Box>: <></> }
                   
                   <Box
                     className={`flex-row mb-2 ${isCurrentUser ? 'justify-end' : 'justify-start'}`}
                   >
                     <Box
+                      // Attachments carry their own label and actions.
+                      {...(m.message_type === 'text'
+                        ? {
+                            accessible: true,
+                            accessibilityLabel: [senderLabel(m), getDecryptedMessageText(m)].filter(Boolean).join(': '),
+                            ...messageOptionProps(m),
+                          }
+                        : {})}
                       className={`max-w-xs px-3 py-2 rounded-2xl ${
                         isCurrentUser
-                          ? 'bg-blue-500 rounded-br-none'
+                          ? 'bg-blue-600 rounded-br-none'
                           : `rounded-bl-none ${isDarkMode === 'dark' ? 'bg-gray-200' : 'bg-white border border-gray-200'}`
                       }`}> 
                       {m.is_forward ? <Text><Icon as={ForwardIcon} size="md" className={`${isCurrentUser? 'text-white': 'text-gray-700'}`} /></Text> : null}
@@ -1094,7 +1165,7 @@ export default function ChatScreen() {
                     <Box className={`flex-row -mt-1 mb-2 ${isCurrentUser ? 'justify-end' : 'justify-start'}`}>
                       <Text
                         testID={automationLocatorsDataState.chatScreen.signatureWarning}
-                        className="text-xs text-red-500"
+                        className="text-xs text-red-700 dark:text-red-400"
                       >
                         ⚠ Couldn't verify who sent this
                       </Text>
@@ -1107,14 +1178,21 @@ export default function ChatScreen() {
                     {m?.reactions?.map((r) => (
                         <Box key={r.id} className='z-40 mx-1'>
                           <Popover
-                            isOpen = {activeReaction === m.id}
+                            isOpen = {activeReaction === r.id}
                             onClose = {() => setActiveReaction('')}
-                            onOpen = {() => setActiveReaction(m.id ?? '')}
+                            onOpen = {() => setActiveReaction(r.id)}
                             placement = "top"
                             size = "md"
                             trigger = {(triggerProps) => {
                               return (
-                                <Pressable {...triggerProps}>
+                                <Pressable
+                                  {...triggerProps}
+                                  // Not a button: the popover only shows the
+                                  // name, which the label already says.
+                                  accessibilityRole="text"
+                                  hitSlop={12}
+                                  accessibilityLabel={r.sender_username ? `${r.emoji} from ${r.sender_username}` : r.emoji}
+                                >
                                   <Text>{r.emoji}</Text>
                                 </Pressable>
                               );
@@ -1159,7 +1237,7 @@ export default function ChatScreen() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <Heading className="text-typography-950 font-semibold" size="md">
-                <Text>Notification</Text>
+                <Text>Delete message?</Text>
               </Heading>
             </AlertDialogHeader>
             <AlertDialogBody>
@@ -1181,12 +1259,12 @@ export default function ChatScreen() {
               >
                 <ButtonText>Cancel</ButtonText>
               </Button>
-              <Button testID={automationLocatorsDataState.chatScreen.confirmDeleteMessageButton} size="sm" onPress={() => {
+              <Button testID={automationLocatorsDataState.chatScreen.confirmDeleteMessageButton} size="sm" action="negative" onPress={() => {
                 if (messageToDelete) {
                   handleDeleteMessage(messageToDelete);
                 }
               }}>
-                <ButtonText>Okay</ButtonText>
+                <ButtonText>Delete</ButtonText>
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -1299,7 +1377,7 @@ function Composer({
           Keyboard.dismiss();
           setShowEmojis(!showEmojis);
         }}
-        style={composerStyles.button}
+        style={[composerStyles.button, composerStyles.tool]}
       >
         <Icon as={SmileIcon} size="md" style={{ color: showEmojis ? '#3b82f6' : iconColor }} />
       </Pressable>
@@ -1310,7 +1388,7 @@ function Composer({
         hitSlop={{ top: 6, bottom: 6, right: 6 }}
         onPress={onPickFile}
         disabled={loading}
-        style={composerStyles.button}
+        style={[composerStyles.button, composerStyles.tool]}
       >
         <Icon as={PaperclipIcon} size="md" style={{ color: iconColor }} />
       </Pressable>
@@ -1321,9 +1399,15 @@ function Composer({
     <Box className="px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
       {editing && (
         <HStack space="sm" className="items-center justify-between mb-2 px-2">
-          <Text className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-500'}`}>Editing message</Text>
-          <Pressable testID={automationLocatorsDataState.chatScreen.cancelEditMessageButton} onPress={onCancelEdit}>
-            <Text className="text-xs text-blue-500">Cancel</Text>
+          <Text className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Editing message</Text>
+          <Pressable
+            testID={automationLocatorsDataState.chatScreen.cancelEditMessageButton}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel editing"
+            hitSlop={16}
+            onPress={onCancelEdit}
+          >
+            <Text className="text-xs text-blue-700 dark:text-blue-400">Cancel</Text>
           </Pressable>
         </HStack>
       )}
@@ -1402,7 +1486,8 @@ const composerStyles = StyleSheet.create({
   },
   pillDark: { borderColor: '#262626', backgroundColor: '#262626' },
   button: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  blue: { backgroundColor: '#3b82f6' },
+  tool: { width: 48 },
+  blue: { backgroundColor: '#2563eb' },
   send: { width: 52, backgroundColor: '#9ca3af' },
   input: { flex: 1, minHeight: 38, maxHeight: 120, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
 });

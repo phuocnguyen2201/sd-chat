@@ -6,10 +6,9 @@ appId: com.phuocng23000.sdchat
     timeout: 50000
 - assertVisible: ".*Settings"
 - tapOn: "Settings"
-- assertVisible: "Edit"
-- tapOn: "Edit"
+- tapOn: { id: "edit-display-name-button" }
 - assertVisible: "Change Display Name"
-- tapOn: "Input Field"
+- tapOn: "Enter new display name"
 - repeat:
     times: 12
     commands:

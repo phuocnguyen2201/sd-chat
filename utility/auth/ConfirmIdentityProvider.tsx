@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { KeyboardAvoidingView, Modal, Platform } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
+import { StatusText } from '@/components/StatusText';
 import { Heading } from '@/components/ui/heading';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Input, InputField } from '@/components/ui/input';
@@ -257,14 +258,15 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
               {session && <Text className="text-gray-700 dark:text-gray-300">{session.reason}</Text>}
               {session?.notice && step !== 'newPin' ? (
                 // red-700 on white and red-400 on gray-900 both clear 4.5:1 (WCAG AA).
-                <Text className="text-base font-bold text-red-700 dark:text-red-400">
-                  {session.notice} {step === 'pin' ? 'Use your app PIN instead.' : 'Use your account password instead.'}
-                </Text>
+                <StatusText
+                  className="text-base font-bold text-red-700 dark:text-red-400"
+                  message={`${session.notice} ${step === 'pin' ? 'Use your app PIN instead.' : 'Use your account password instead.'}`}
+                />
               ) : null}
 
               {step === 'pin' && (
                 <>
-                  <Text className="text-sm text-gray-500">Enter your {pinLength}-digit app PIN.</Text>
+                  <Text className="text-sm text-gray-600 dark:text-gray-400">Enter your {pinLength}-digit app PIN.</Text>
                   <Input>
                     <InputField
                       testID="confirm-identity-pin"
@@ -282,7 +284,7 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
 
               {step === 'password' && (
                 <>
-                  <Text className="text-sm text-gray-500">Enter your account password.</Text>
+                  <Text className="text-sm text-gray-600 dark:text-gray-400">Enter your account password.</Text>
                   <Input>
                     <InputField
                       testID="confirm-identity-password"
@@ -300,7 +302,7 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
 
               {step === 'newPin' && (
                 <>
-                  <Text className="text-sm text-gray-500">
+                  <Text className="text-sm text-gray-600 dark:text-gray-400">
                     Used when Face ID or fingerprint is not available. After {MAX_ATTEMPTS} wrong
                     tries it is removed and your password is needed again.
                   </Text>
@@ -311,7 +313,8 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
                         size="sm"
                         variant={pinLength === len ? 'solid' : 'outline'}
                         action={pinLength === len ? 'primary' : 'secondary'}
-                        className={pinLength === len ? 'bg-blue-500' : ''}
+                        className={pinLength === len ? 'bg-blue-600' : ''}
+                        accessibilityState={{ selected: pinLength === len }}
                         onPress={() => {
                           setPinLength(len);
                           setValue('');
@@ -319,7 +322,7 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
                           setError('');
                         }}
                       >
-                        <ButtonText>{len} digits</ButtonText>
+                        <ButtonText className={pinLength === len ? 'text-white' : ''}>{len} digits</ButtonText>
                       </Button>
                     ))}
                   </HStack>
@@ -349,7 +352,7 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
                 </>
               )}
 
-              {error !== '' && <Text className="text-sm text-red-500">{error}</Text>}
+              {error !== '' && <StatusText message={error} className="text-sm text-red-700 dark:text-red-400" />}
 
               <HStack space="sm" className="justify-end">
                 <Button
@@ -362,7 +365,7 @@ export function ConfirmIdentityProvider({ children }: { children: ReactNode }) {
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-blue-500"
+                  className="bg-blue-600"
                   isDisabled={busy}
                   onPress={step === 'pin' ? submitPin : step === 'password' ? submitPassword : submitNewPin}
                 >

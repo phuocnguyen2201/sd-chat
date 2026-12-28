@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Modal, Pressable } from 'react-native';
+import { Modal, Pressable, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
+import { StatusText } from '@/components/StatusText';
+import { announce } from '@/utility/announce';
 import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
 import { Button, ButtonText } from '@/components/ui/button';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -41,6 +44,7 @@ const SIGN_UP_SENT_MESSAGE =
  * Navigation is handled by Bootstrap screen after successful login.
  */
 export default function Login() {
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [message, setMessageText] = useState<string>('');
@@ -206,13 +210,14 @@ export default function Login() {
     other resolves to in the other - so the pairing used below reads correctly
     in both without being told which one is active.
   */
-  const inputClassName = ['my-1', inputFocusClassName].join(' ');
+  const inputClassName = ['my-1 min-h-12', inputFocusClassName].join(' ');
 
   const handleClose = () => setShowAlertDialog(false);
 
   // Opens the dialog itself: an effect on `message` misses the same error twice in a row.
   const setMessage = (text: string) => {
     setMessageText(text);
+    announce(text);
     setShowAlertDialog(true);
   };
 
@@ -343,8 +348,10 @@ export default function Login() {
   return (
     <Box className="flex-1 bg-background-900 h-[100vh]">
       <Box className="absolute lg:w-[700px] lg:h-[700px]"></Box>
-      <Box className="flex flex-1 items-center mx-5 lg:my-24 lg:mx-32 py-safe">
-        <Box className="flex-1 justify-center items-center h-auto w-[300px] lg:h-auto lg:w-[400px]">
+      {/* Scrolls when large text makes the form taller than the screen. */}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <Box className="flex grow items-center mx-5 lg:my-24 lg:mx-32 py-safe">
+        <Box className="grow justify-center items-center h-auto w-[300px] lg:h-auto lg:w-[400px]">
           <AlertDialog testID={automationLocatorsDataState.loginScreen.notificationDialog} isOpen={showAlertDialog} onClose={handleClose} size="md">
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -393,11 +400,11 @@ export default function Login() {
 
                 <Input className={inputClassName}>
                   <InputField
-                    accessibilityLabel="email input field"
+                    accessibilityLabel="Email"
                     testID={automationLocatorsDataState.loginScreen.emailInput}
                     type="text"
                     placeholder="Enter your email"
-                    className="text-typography-100"
+                    className="text-typography-100 placeholder:text-typography-300"
                     value={email}
                     onChangeText={setEmail}
                     editable={!isLoading}
@@ -411,17 +418,21 @@ export default function Login() {
                 <Input className={inputClassName}>
                   <InputField
                     testID={automationLocatorsDataState.loginScreen.passwordInput}
-                    accessibilityLabel="password input field"
+                    accessibilityLabel="Password"
                     placeholder="Enter your password"
                     type={showPassword ? 'text' : 'password'}
-                    className="text-typography-100"
+                    className="text-typography-100 placeholder:text-typography-300"
                     value={password}
                     onChangeText={setPassword}
                     editable={!isLoading}
                     secureTextEntry={!showPassword}
                   />
-                  <InputSlot className="pr-3" onPress={handleState}>
-                    <InputIcon as={showPassword ? EyeIcon : EyeOffIcon} />
+                  <InputSlot
+                    className="pr-3"
+                    onPress={handleState}
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    <InputIcon as={showPassword ? EyeIcon : EyeOffIcon} className="text-typography-300" />
                   </InputSlot>
                 </Input>
               </VStack>
@@ -470,9 +481,9 @@ export default function Login() {
               {accounts.length > 0 && (
                 <Pressable
                   testID={automationLocatorsDataState.loginScreen.backToAccountsLink}
+                  accessibilityRole="button"
                   onPress={() => setShowForm(false)}
-                  hitSlop={8}
-                  className="items-center"
+                  className="min-h-12 items-center justify-center"
                 >
                   <Text className="text-typography-100 font-semibold">Back to saved accounts</Text>
                 </Pressable>
@@ -500,7 +511,7 @@ export default function Login() {
                     onSubmitEditing={submitCardPassword}
                   />
                 </Input>
-                {cardError !== '' && <Text className="text-sm text-red-500">{cardError}</Text>}
+                {cardError !== '' && <StatusText message={cardError} className="text-sm text-red-700 dark:text-red-400" />}
                 <VStack className="mt-0 flex-row justify-end" style={{ gap: 8 }}>
                   <Button variant="outline" action="secondary" size="sm" onPress={() => setPasswordFor(null)}>
                     <ButtonText>Cancel</ButtonText>
@@ -519,6 +530,7 @@ export default function Login() {
           </Modal>
         </Box>
       </Box>
+      </ScrollView>
     </Box>
   );
 }

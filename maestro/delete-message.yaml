@@ -14,7 +14,7 @@ appId: com.phuocng23000.sdchat
 - tapOn: { id: "delete-message-button" }
 
 # Confirmation dialog
-- assertVisible: "Notification"
+- assertVisible: "Delete message\\?"
 - assertVisible: "Delete the message cannot be undone.*"
 
 # Cancel first — the message must survive
@@ -24,7 +24,7 @@ appId: com.phuocng23000.sdchat
 # Now confirm for real
 - longPressOn: "Message to delete"
 - tapOn: { id: "delete-message-button" }
-- assertVisible: "Notification"
+- assertVisible: "Delete message\\?"
 - tapOn: { id: "confirm-delete-message-button" }
 
 - extendedWaitUntil:

@@ -9,8 +9,8 @@ appId: com.phuocng23000.sdchat
 - tapOn: "Settings"
 - assertVisible: { id: "delete-account-button" }
 - tapOn: { id: "delete-account-button" }
-- assertVisible: "Notification"
-- tapOn: "Okay"
+- assertVisible: "Delete account\\?"
+- tapOn: "Delete"
 # Always asked before deleting (security #21)
 - runFlow: ../subflows/confirm-identity.yaml
 

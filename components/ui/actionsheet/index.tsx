@@ -13,6 +13,7 @@ import {
   PressableProps,
   ViewStyle,
 } from 'react-native';
+import { useHidesScreenBehind } from '@/utility/overlayAccessibility';
 import { PrimitiveIcon, UIIcon } from '@gluestack-ui/core/icon/creator';
 import { tva } from '@gluestack-ui/utils/nativewind-utils';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
@@ -110,7 +111,7 @@ const actionsheetContentStyle = tva({
 });
 
 const actionsheetItemStyle = tva({
-  base: 'w-full flex-row items-center p-3 rounded-sm data-[disabled=true]:opacity-40 data-[disabled=true]:web:pointer-events-auto data-[disabled=true]:web:cursor-not-allowed hover:bg-background-50 active:bg-background-100 data-[focus=true]:bg-background-100 web:data-[focus-visible=true]:bg-background-100 web:data-[focus-visible=true]:outline-indicator-primary gap-2',
+  base: 'w-full min-h-12 flex-row items-center p-3 rounded-sm data-[disabled=true]:opacity-40 data-[disabled=true]:web:pointer-events-auto data-[disabled=true]:web:cursor-not-allowed hover:bg-background-50 active:bg-background-100 data-[focus=true]:bg-background-100 web:data-[focus-visible=true]:bg-background-100 web:data-[focus-visible=true]:outline-indicator-primary gap-2',
 });
 
 const actionsheetItemTextStyle = tva({
@@ -292,6 +293,7 @@ const Actionsheet = React.forwardRef<
   React.ComponentRef<typeof UIActionsheet>,
   IActionsheetProps
 >(function Actionsheet({ className, ...props }, ref) {
+  useHidesScreenBehind(!!props.isOpen);
   return (
     <UIActionsheet
       className={actionsheetStyle({
@@ -324,6 +326,7 @@ const ActionsheetItem = React.forwardRef<
 >(function ActionsheetItem({ className, ...props }, ref) {
   return (
     <UIActionsheet.Item
+      accessibilityRole="button"
       className={actionsheetItemStyle({
         class: className,
       })}

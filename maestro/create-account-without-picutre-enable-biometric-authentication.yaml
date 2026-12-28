@@ -4,9 +4,9 @@ appId: "com.phuocng23000.sdchat"
 # Register with a fresh mail.tm inbox, confirm the email, log in
 - runFlow: subflows/new-inbox-register-and-confirm.yaml
 - extendedWaitUntil:
-    visible: "Input Field"
+    visible: { id: "display-name-input" }
     timeout: 20000
-- tapOn: "Input Field"
+- tapOn: { id: "display-name-input" }
 - inputRandomPersonName
 - tapOn: "Save"
 - assertVisible:

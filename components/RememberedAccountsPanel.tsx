@@ -67,27 +67,16 @@ export function RememberedAccountsPanel({ accounts, busyUserId, onSelect, onRemo
             renderItem={({ item }) => (
               <View style={{ width, flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
                 {item.map((account) => (
+                  <View key={account.userId} style={{ width: cardWidth }}>
                   <Pressable
-                    key={account.userId}
                     testID={`${locators.rememberedAccountCard}-${account.email}`}
                     accessibilityRole="button"
                     accessibilityLabel={`Sign in as ${account.displayName || account.email}`}
+                    accessibilityValue={account.hasSession ? undefined : { text: 'Password needed' }}
                     onPress={() => onSelect(account)}
                     disabled={busyUserId !== null}
-                    style={{ width: cardWidth }}
                     className="items-center rounded-lg border border-outline-200 px-2 pb-3 pt-4"
                   >
-                    <Pressable
-                      testID={`${locators.rememberedAccountMenu}-${account.email}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`More options for ${account.displayName || account.email}`}
-                      onPress={() => confirmRemove(account)}
-                      hitSlop={10}
-                      style={{ position: 'absolute', top: 6, right: 4, padding: 4 }}
-                    >
-                      <EllipsisVertical size={18} color="#9ca3af" />
-                    </Pressable>
-
                     <Avatar size="lg">
                       <AvatarFallbackText>{account.displayName || account.email}</AvatarFallbackText>
                       {account.avatarUri ? <AvatarImage source={{ uri: account.avatarUri }} /> : null}
@@ -95,7 +84,7 @@ export function RememberedAccountsPanel({ accounts, busyUserId, onSelect, onRemo
                     <Text className="text-typography-100 mt-2 text-center font-semibold" numberOfLines={1}>
                       {account.displayName || account.email}
                     </Text>
-                    <Text className="text-xs text-typography-400 text-center" numberOfLines={1}>
+                    <Text className="text-xs text-typography-300 text-center" numberOfLines={1}>
                       {account.hasSession ? account.email : 'Password needed'}
                     </Text>
                     {busyUserId === account.userId && (
@@ -104,6 +93,17 @@ export function RememberedAccountsPanel({ accounts, busyUserId, onSelect, onRemo
                       </View>
                     )}
                   </Pressable>
+                  {/* Beside the card, not inside it: iOS hides what is inside a button. */}
+                  <Pressable
+                    testID={`${locators.rememberedAccountMenu}-${account.email}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`More options for ${account.displayName || account.email}`}
+                    onPress={() => confirmRemove(account)}
+                    style={{ position: 'absolute', top: 0, right: 0, width: 48, height: 48, paddingTop: 10, paddingRight: 8, alignItems: 'flex-end' }}
+                  >
+                    <EllipsisVertical size={18} color="#8c8c8c" />
+                  </Pressable>
+                  </View>
                 ))}
               </View>
             )}
@@ -112,7 +112,12 @@ export function RememberedAccountsPanel({ accounts, busyUserId, onSelect, onRemo
       </View>
 
       {pages.length > 1 && (
-        <View className="mt-3 flex-row justify-center" style={{ gap: 6 }}>
+        <View
+          accessible
+          accessibilityLabel={`Page ${page + 1} of ${pages.length}`}
+          className="mt-3 flex-row justify-center"
+          style={{ gap: 6 }}
+        >
           {pages.map((_, index) => (
             <View
               key={index}
@@ -123,11 +128,11 @@ export function RememberedAccountsPanel({ accounts, busyUserId, onSelect, onRemo
         </View>
       )}
 
-      <View className="mt-4 items-center" style={{ gap: 8 }}>
-        <Pressable testID={locators.showSignInFormLink} onPress={onSignIn} hitSlop={8}>
+      <View className="mt-2 items-center">
+        <Pressable testID={locators.showSignInFormLink} onPress={onSignIn} accessibilityRole="button" className="min-h-12 justify-center">
           <Text className="text-typography-100 font-semibold">Sign in to another account</Text>
         </Pressable>
-        <Pressable testID={locators.showSignUpFormLink} onPress={onSignUp} hitSlop={8}>
+        <Pressable testID={locators.showSignUpFormLink} onPress={onSignUp} accessibilityRole="button" className="min-h-12 justify-center">
           <Text className="text-typography-100 font-semibold">Create account</Text>
         </Pressable>
       </View>

@@ -73,8 +73,8 @@ export function EmojiPicker({
           testID={automationLocatorsDataState.chatScreen.closeEmojisButton}
           accessibilityRole="button"
           accessibilityLabel="Close emojis"
-          hitSlop={12}
           onPress={onClose}
+          style={styles.close}
         >
           <Icon as={XIcon} size="sm" style={{ color: mutedColor }} />
         </Pressable>
@@ -110,10 +110,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#e5e7eb',
   },
   searchDark: { backgroundColor: '#1a1a1a' },
-  input: { flex: 1, height: 40, paddingVertical: 0, fontSize: 14 },
+  input: { flex: 1, minHeight: 48, paddingVertical: 0, fontSize: 14 },
+  // Reaches the edge of the box, past its padding.
+  close: { width: 48, height: 48, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 4 },
   gridItem: { width: '12.5%', height: 48, alignItems: 'center', justifyContent: 'center' },
   lineItem: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 26, lineHeight: 34 },
-  empty: { height: 48, lineHeight: 48, textAlign: 'center', fontSize: 14 },
+  empty: { minHeight: 48, paddingVertical: 14, textAlign: 'center', fontSize: 14 },
 });

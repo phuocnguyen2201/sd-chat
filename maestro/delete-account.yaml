@@ -1,6 +1,6 @@
 appId: com.phuocng23000.sdchat
 ---
-# Covers: Settings -> Delete Account -> confirmation dialog -> Okay
+# Covers: Settings -> Delete Account -> confirmation dialog -> Delete
 # -> accountAPI.deleteAccount() -> router.replace('/') back to login.
 #
 # NOTE: this registers a throwaway account first. It must never run against
@@ -17,7 +17,7 @@ appId: com.phuocng23000.sdchat
 - extendedWaitUntil:
     visible: "Complete the profile"
     timeout: 20000
-- tapOn: "Input Field"
+- tapOn: { id: "display-name-input" }
 - inputRandomPersonName
 
 - runFlow:
@@ -44,7 +44,7 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Delete Account"
 - tapOn: { id: "delete-account-button" }
 
-- assertVisible: "Notification"
+- assertVisible: "Delete account\\?"
 - assertVisible: "Delete the account cannot be undone.*"
 
 # Cancel first — the account must survive
@@ -53,8 +53,8 @@ appId: com.phuocng23000.sdchat
 
 # Confirm for real
 - tapOn: { id: "delete-account-button" }
-- assertVisible: "Notification"
-- tapOn: "Okay"
+- assertVisible: "Delete account\\?"
+- tapOn: "Delete"
 # Always asked before deleting, even right after another check (security #21)
 - runFlow: subflows/confirm-identity.yaml
 

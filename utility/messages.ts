@@ -343,6 +343,10 @@ const { data, error } = await supabase.rpc('get_conversation_between_users', {
           messages(
             id,
             content,
+            nonce,
+            wrapped_key,
+            key_nonce,
+            signature,
             message_type,
             created_at,
             sender_id

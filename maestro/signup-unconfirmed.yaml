@@ -17,11 +17,11 @@ tags:
 
 - runScript: scripts/create-inbox.js
 - tapOn:
-    text: "Input Field|Enter your email"
+    text: "Email|Enter your email"
     below: "Email"
 - inputText: ${output.INBOX_EMAIL}
 - tapOn:
-    text: "Input Field|Enter your password"
+    text: "Password|Enter your password"
     below: "Password"
 - inputText: ${MAESTRO_PASSWORD}
 - runFlow: subflows/dismiss-keyboard.yaml

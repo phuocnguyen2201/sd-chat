@@ -4,6 +4,21 @@ import { View, ViewProps } from 'react-native';
 import { OverlayProvider } from '@gluestack-ui/core/overlay/creator';
 import { ToastProvider } from '@gluestack-ui/core/toast/creator';
 import { useColorScheme } from 'nativewind';
+import { useScreenIsBehindOverlay } from '@/utility/overlayAccessibility';
+
+/** The app itself, hidden from screen readers while a dialog or sheet covers it. */
+function AppContent({ children }: { children?: React.ReactNode }) {
+  const covered = useScreenIsBehindOverlay();
+  return (
+    <View
+      style={{ flex: 1 }}
+      accessibilityElementsHidden={covered}
+      importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+    >
+      {children}
+    </View>
+  );
+}
 
 export type ModeType = 'light' | 'dark' | 'system';
 
@@ -31,7 +46,9 @@ export function GluestackUIProvider({
       ]}
     >
       <OverlayProvider>
-        <ToastProvider>{props.children}</ToastProvider>
+        <ToastProvider>
+          <AppContent>{props.children}</AppContent>
+        </ToastProvider>
       </OverlayProvider>
     </View>
   );

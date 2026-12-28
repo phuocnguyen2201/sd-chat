@@ -134,7 +134,7 @@ export default function RecoverKey() {
                     isDisabled={passphrase.length === 0 || working}
                     size="md"
                     action="primary"
-                    className="mt-6 bg-blue-500"
+                    className="mt-6 bg-blue-600"
                 >
                     <ButtonText className="text-white">Recover my key</ButtonText>
                 </Button>
@@ -166,7 +166,7 @@ export default function RecoverKey() {
                     <VStack space="md" className="items-center rounded-2xl bg-white px-10 py-8 dark:bg-black">
                         <Spinner size="large" color="grey" />
                         <Text className="text-base font-semibold">Opening your backup</Text>
-                        <Text className="text-xs text-gray-500">This takes a few seconds</Text>
+                        <Text className="text-xs text-gray-600 dark:text-gray-400">This takes a few seconds</Text>
                     </VStack>
                 </Box>
             </Modal>

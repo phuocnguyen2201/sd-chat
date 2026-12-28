@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Heading } from '@/components/ui/heading';
 import { Text } from '@/components/ui/text';
+import { StatusText } from '@/components/StatusText';
 import { Spinner } from '@/components/ui/spinner';
 import { Box } from '@/components/ui/box';
 import { VStack } from '@/components/ui/vstack';
@@ -296,18 +297,22 @@ export default function Settings() {
     <ScrollView className="flex-1 px-4 md:px-6 lg:px-8" contentContainerStyle={{ paddingTop: insets.top }}>
       <Box className="p-6">
         <Heading className="font-bold text-3xl mb-2">Settings</Heading>
-        <Text className="text-gray-500 mb-6">Manage your profile and account</Text>
+        <Text className="text-gray-600 dark:text-gray-400 mb-6">Manage your profile and account</Text>
 
         {successMessage && (
           <Box className="bg-green-100 p-3 rounded-lg mb-4">
-            <Text className="text-green-700">{successMessage}</Text>
+            <StatusText message={successMessage} className="text-green-800" />
           </Box>
         )}
 
         {/* Avatar Section */}
         <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
           <HStack className="justify-between items-center mb-2">
-            <Pressable testID={automationLocatorsDataState.settingsScreen.avatarImage} onPress={() => setShowActionsheet(true)}>
+            <Pressable
+              testID={automationLocatorsDataState.settingsScreen.avatarImage}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+              onPress={() => setShowActionsheet(true)}>
               <Avatar size="xl">
                 <AvatarFallbackText>{displayName}</AvatarFallbackText>
                 <AvatarImage
@@ -315,7 +320,6 @@ export default function Settings() {
                     uri: `${avatar}`,
                   }}
                 />
-                <AvatarBadge />
               </Avatar>
             </Pressable>
             {loading ? <Spinner size="large" color="grey" />:<></>}
@@ -326,17 +330,18 @@ export default function Settings() {
         <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
           <HStack className="justify-between items-center">
             <VStack className="flex-1 pr-3">
-              <Text className="text-lg font-semibold">Security & Backup</Text>
-              <Text className="text-xs text-gray-500">Keys, biometrics and app PIN</Text>
+              <Text accessibilityRole="header" className="text-lg font-semibold">Security & Backup</Text>
+              <Text className="text-xs text-gray-600 dark:text-gray-400">Keys, biometrics and app PIN</Text>
             </VStack>
             <Button
               testID={automationLocatorsDataState.settingsScreen.securityBackupButton}
+              accessibilityLabel="Open Security & Backup"
               size="sm"
               action="primary"
-              className="bg-blue-500"
+              className="bg-blue-600"
               onPress={() => router.push({pathname:'/tabs/managekeys/SecurityBackup'})}
             >
-              <ButtonText>Open</ButtonText>
+              <ButtonText className="text-white">Open</ButtonText>
             </Button>
           </HStack>
         </Box>
@@ -345,7 +350,7 @@ export default function Settings() {
         <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
           <HStack className="justify-between items-center mb-2">
             <VStack className="flex-1">
-              <Text className="text-lg font-semibold">Dark Mode: <Icon
+              <Text accessibilityRole="header" className="text-lg font-semibold">Dark Mode: <Icon
                 /* gluestack's Icon prop type omits testID even though it reaches
                    the native view. Spread, because JSX spreads are not excess
                    property checked - keeps the automation locator on the icon
@@ -355,6 +360,7 @@ export default function Settings() {
             </VStack>
             <Switch
               testID={automationLocatorsDataState.settingsScreen.darkModeSwitch}
+              accessibilityLabel="Dark mode"
               size="lg"
               trackColor={{ false: '#d4d4d4', true: '#525252' }}
               thumbColor="#fafafa"
@@ -368,20 +374,21 @@ export default function Settings() {
         <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
           <HStack className="justify-between items-center mb-2">
             <VStack className="flex-1">
-              <Text className={`text-xs uppercase font-bold mb-2`}>Display Name</Text>
+              <Text accessibilityRole="header" className={`text-xs uppercase font-bold mb-2`}>Display Name</Text>
               <Text className={`text-lg font-semibold`}>{displayName || 'Not set'}</Text>
             </VStack>
             <Button
               testID={automationLocatorsDataState.settingsScreen.editDisplayNameButton}
+              accessibilityLabel="Edit display name"
               size="sm"
               action="primary"
-              className="bg-blue-500"
+              className="bg-blue-600"
               onPress={() => {
                 setDraftDisplayName(displayName);
                 setActiveDialog('displayName');
               }}
             >
-              <ButtonText>Edit</ButtonText>
+              <ButtonText className="text-white">Edit</ButtonText>
             </Button>
           </HStack>
         </Box>
@@ -390,27 +397,28 @@ export default function Settings() {
         <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border border-gray-200`}>
           <HStack className="justify-between items-center">
             <VStack>
-              <Text className={`text-xs  uppercase font-bold mb-2`}>Password</Text>
-              <Text >••••••••</Text>
+              <Text accessibilityRole="header" className={`text-xs  uppercase font-bold mb-2`}>Password</Text>
+              <Text accessibilityLabel="Hidden">••••••••</Text>
             </VStack>
             <Button
-            testID={automationLocatorsDataState.settingsScreen.changePasswordButton}
+              testID={automationLocatorsDataState.settingsScreen.changePasswordButton}
+              accessibilityLabel="Change password"
               size="sm"
               action="primary"
-              className="bg-blue-500"
+              className="bg-blue-600"
               onPress={() => setActiveDialog('password')}
             >
-              <ButtonText>Change</ButtonText>
+              <ButtonText className="text-white">Change</ButtonText>
             </Button>
           </HStack>
         </Box>
         <Button
         testID={automationLocatorsDataState.settingsScreen.deleteAccountButton}
           size="lg"
-          className="bg-red-500 mb-6"
+          className="bg-red-600 mb-6"
           onPress={() => setActiveDialog('deleteAccount')}
         >
-          <ButtonText>Delete Account</ButtonText>
+          <ButtonText className="text-white">Delete Account</ButtonText>
         </Button>
         {/* Switch account: back to the remembered-account cards, still signed in */}
         <Button
@@ -427,7 +435,7 @@ export default function Settings() {
         <Button
         testID={automationLocatorsDataState.settingsScreen.logoutButton}
           size="lg"
-          className="bg-red-500"
+          className="bg-red-600"
           onPress={async () => {
             // This device only. The account's card stays on the login screen
             // and asks for the password next time.
@@ -435,7 +443,7 @@ export default function Settings() {
             router.replace('/');
           }}
         >
-          <ButtonText>Sign Out</ButtonText>
+          <ButtonText className="text-white">Sign Out</ButtonText>
         </Button>
       </Box>
 
@@ -447,7 +455,7 @@ export default function Settings() {
             <Heading size="lg">
               {activeDialog === 'displayName' && 'Change Display Name'}
               {activeDialog === 'password' && 'Change Password'}
-              {activeDialog === 'deleteAccount' && 'Notification'}
+              {activeDialog === 'deleteAccount' && 'Delete account?'}
             </Heading>
             {activeDialog !== 'deleteAccount' && (
               <AlertDialogCloseButton onPress={() => setActiveDialog(null)}>
@@ -520,11 +528,11 @@ export default function Settings() {
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-blue-500"
+                  className="bg-blue-600"
                   onPress={() => updateProfile()}
                   disabled={loading}
                 >
-                  <ButtonText>{loading ? 'Saving...' : 'Save'}</ButtonText>
+                  <ButtonText className="text-white">{loading ? 'Saving...' : 'Save'}</ButtonText>
                 </Button>
               </>
             )}
@@ -541,11 +549,11 @@ export default function Settings() {
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-blue-500"
+                  className="bg-blue-600"
                   onPress={() => updatePassword(currentPassword, newPassword, confirmPassword)}
                   disabled={loading}
                 >
-                  <ButtonText>{loading ? 'Saving...' : 'Update'}</ButtonText>
+                  <ButtonText className="text-white">{loading ? 'Saving...' : 'Update'}</ButtonText>
                 </Button>
               </>
             )}
@@ -560,8 +568,8 @@ export default function Settings() {
                 >
                   <ButtonText>Cancel</ButtonText>
                 </Button>
-                <Button size="sm" onPress={handleDeleteAccount} disabled={deletingAccount}>
-                  <ButtonText>{deletingAccount ? 'Deleting...' : 'Okay'}</ButtonText>
+                <Button size="sm" action="negative" onPress={handleDeleteAccount} disabled={deletingAccount}>
+                  <ButtonText>{deletingAccount ? 'Deleting...' : 'Delete'}</ButtonText>
                 </Button>
               </>
             )}
@@ -595,7 +603,7 @@ export default function Settings() {
           >
             <Spinner size="large" color="grey" />
             <Text className="text-base font-semibold">Deleting your account</Text>
-            <Text className="text-xs text-gray-500">This can take a moment</Text>
+            <Text className="text-xs text-gray-600 dark:text-gray-400">This can take a moment</Text>
           </VStack>
         </Box>
       </Modal>

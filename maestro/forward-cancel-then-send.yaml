@@ -30,7 +30,7 @@ appId: com.phuocng23000.sdchat
 - longPressOn: "Sent after forward cancel"
 - assertVisible: { id: "delete-message-button" }
 - tapOn: { id: "delete-message-button" }
-- assertVisible: "Notification"
+- assertVisible: "Delete message\\?"
 - tapOn: { id: "cancel-delete-message-button" }
 
 - runFlow:

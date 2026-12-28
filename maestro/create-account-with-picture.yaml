@@ -9,8 +9,8 @@ appId: com.phuocng23000.sdchat
 - extendedWaitUntil:
     visible: "Complete the profile"
     timeout: 20000
-- assertVisible: "Input Field"
-- tapOn: "Input Field"
+- assertVisible: { id: "display-name-input" }
+- tapOn: { id: "display-name-input" }
 - inputRandomCityName
 
 - runFlow:

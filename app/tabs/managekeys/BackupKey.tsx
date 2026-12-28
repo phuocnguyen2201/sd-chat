@@ -3,6 +3,7 @@ import { Alert, Modal } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll-view';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
+import { StatusText } from '@/components/StatusText';
 import { Heading } from '@/components/ui/heading';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Input, InputField } from '@/components/ui/input';
@@ -98,8 +99,8 @@ export default function BackupKey() {
                 </Text>
 
                 <Box className="mt-6 rounded-lg border border-gray-200 p-4 dark:border-white">
-                    <Text className="font-semibold">Choose a recovery passphrase</Text>
-                    <Text className="mt-1 text-xs text-gray-500">
+                    <Text accessibilityRole="header" className="font-semibold">Choose a recovery passphrase</Text>
+                    <Text className="mt-1 text-xs text-gray-600 dark:text-gray-400">
                         At least {MIN_PASSPHRASE_LENGTH} characters. Different from your login
                         password, and worth keeping in a password manager.
                     </Text>
@@ -127,9 +128,10 @@ export default function BackupKey() {
                     </Input>
 
                     {confirmation.length > 0 && passphrase !== confirmation && (
-                        <Text className="mt-2 text-xs text-red-500">
-                            These do not match yet.
-                        </Text>
+                        <StatusText
+                            message="These do not match yet."
+                            className="mt-2 text-xs text-red-700 dark:text-red-400"
+                        />
                     )}
                 </Box>
 
@@ -140,7 +142,7 @@ export default function BackupKey() {
                         nobody else can read your messages.
                     </Text>
                     {replacingExisting && (
-                        <Text className="mt-3 text-sm font-semibold text-red-500">
+                        <Text className="mt-3 text-sm font-semibold text-red-700 dark:text-red-400">
                             This account already has a backup. Saving a new one replaces it, and the
                             old passphrase stops working.
                         </Text>
@@ -152,7 +154,7 @@ export default function BackupKey() {
                     isDisabled={!canSubmit}
                     size="md"
                     action="primary"
-                    className="mt-6 bg-blue-500"
+                    className="mt-6 bg-blue-600"
                 >
                     <ButtonText className="text-white">
                         {replacingExisting ? 'Replace my backup' : 'Back up my key'}
@@ -168,7 +170,7 @@ export default function BackupKey() {
                     <VStack space="md" className="items-center rounded-2xl bg-white px-10 py-8 dark:bg-black">
                         <Spinner size="large" color="grey" />
                         <Text className="text-base font-semibold">Sealing your key</Text>
-                        <Text className="text-xs text-gray-500">This takes a few seconds</Text>
+                        <Text className="text-xs text-gray-600 dark:text-gray-400">This takes a few seconds</Text>
                     </VStack>
                 </Box>
             </Modal>

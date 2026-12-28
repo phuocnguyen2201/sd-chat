@@ -25,7 +25,7 @@ export function QrScannerView({ active, onScanned }: Props) {
         return (
             <Box style={{ width: '100%', alignItems: 'center' }}>
                 <Text>We need your permission to show the camera</Text>
-                <Button onPress={requestPermission} size="md" action="primary" className="bg-blue-500 mt-4">
+                <Button onPress={requestPermission} size="md" action="primary" className="bg-blue-600 mt-4">
                     <ButtonText className="text-white">Grant Permission</ButtonText>
                 </Button>
             </Box>
@@ -39,6 +39,9 @@ export function QrScannerView({ active, onScanned }: Props) {
     return (
         <Box className="self-center rounded-2xl border-2 border-gray-300 bg-white p-1 dark:border-gray-600 dark:bg-black">
             <CameraView
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel="Camera. Hold this phone about 20 centimeters in front of the other screen. It scans by itself."
                 style={{ width: 320, height: 320, borderRadius: 12, overflow: 'hidden' }}
                 facing={'back'}
                 autofocus="on"

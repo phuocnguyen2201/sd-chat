@@ -17,7 +17,7 @@ appId: com.phuocng23000.sdchat
 - extendedWaitUntil:
     visible: "Complete the profile"
     timeout: 15000
-- tapOn: "Input Field"
+- tapOn: { id: "display-name-input" }
 - inputRandomPersonName
 - hideKeyboard
 - tapOn: "Save"

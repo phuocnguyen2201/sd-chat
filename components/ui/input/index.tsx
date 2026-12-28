@@ -38,10 +38,11 @@ const inputStyle = tva({
 
   variants: {
     size: {
-      xl: 'h-12',
-      lg: 'h-11',
-      md: 'h-10',
-      sm: 'h-9',
+      // Minimums, not fixed heights, so the largest text sizes aren't cut off.
+      xl: 'min-h-12',
+      lg: 'min-h-11',
+      md: 'min-h-10',
+      sm: 'min-h-9',
     },
 
     variant: {
@@ -58,7 +59,7 @@ const inputStyle = tva({
 });
 
 const inputIconStyle = tva({
-  base: 'justify-center items-center text-typography-400 fill-none',
+  base: 'justify-center items-center text-typography-500 fill-none',
   parentVariants: {
     size: {
       '2xs': 'h-3 w-3',
@@ -76,7 +77,7 @@ const inputSlotStyle = tva({
 });
 
 const inputFieldStyle = tva({
-  base: 'flex-1 text-typography-900 py-0 px-3 placeholder:text-typography-500 h-full ios:leading-[0px] web:cursor-text web:data-[disabled=true]:cursor-not-allowed',
+  base: 'flex-1 text-typography-900 py-0 px-3 placeholder:text-typography-600 self-stretch ios:leading-[0px] web:cursor-text web:data-[disabled=true]:cursor-not-allowed',
 
   parentVariants: {
     variant: {
@@ -111,6 +112,11 @@ const Input = React.forwardRef<React.ComponentRef<typeof UIInput>, IInputProps>(
     return (
       <UIInput
         ref={ref}
+        // The hover: styles make NativeWind render this View as a Pressable.
+        // As an accessibility element it would swallow the field and the
+        // show/hide button inside it.
+        accessible={false}
+        importantForAccessibility="no"
         {...props}
         className={inputStyle({ variant, size, class: className })}
         context={{ variant, size }}
@@ -177,9 +183,15 @@ const InputSlot = React.forwardRef<
   return (
     <UIInput.Slot
       ref={ref}
+      // gluestack hides every slot from VoiceOver. One that can be pressed
+      // (show/hide password) has to be reachable; a plain icon stays hidden.
+      {...(props.onPress
+        ? { accessibilityElementsHidden: false, accessibilityRole: 'button' as const }
+        : {})}
       {...props}
       className={inputSlotStyle({
-        class: className,
+        // A finger-sized target for a slot that can be pressed.
+        class: [props.onPress ? 'min-h-12 min-w-12' : '', className].join(' '),
       })}
     />
   );
@@ -191,13 +203,19 @@ type IInputFieldProps = React.ComponentProps<typeof UIInput.Input> &
 const InputField = React.forwardRef<
   React.ComponentRef<typeof UIInput.Input>,
   IInputFieldProps
->(function InputField({ className, ...props }, ref) {
+>(function InputField(
+  { className, 'aria-label': ariaLabel, accessibilityLabel, ...props },
+  ref
+) {
   const { variant: parentVariant, size: parentSize } = useStyleContext(SCOPE);
 
   return (
     <UIInput.Input
       ref={ref}
       {...props}
+      // Without an aria-label gluestack names every field "Input Field", and
+      // that wins over accessibilityLabel.
+      aria-label={ariaLabel ?? accessibilityLabel ?? props.placeholder}
       className={inputFieldStyle({
         parentVariants: {
           variant: parentVariant,

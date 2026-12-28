@@ -11,11 +11,11 @@ appId: com.phuocng23000.sdchat
 # MAESTRO_SUPABASE_URL, MAESTRO_SUPABASE_KEY (publishable key).
 - runFlow: show-login-form.yaml
 - tapOn:
-    text: "Input Field|Enter your email"
+    text: "Email|Enter your email"
     below: "Email"
 - inputText: ${EMAIL}
 - tapOn:
-    text: "Input Field|Enter your password"
+    text: "Password|Enter your password"
     below: "Password"
 - inputText: ${MAESTRO_PASSWORD}
 - runFlow: dismiss-keyboard.yaml

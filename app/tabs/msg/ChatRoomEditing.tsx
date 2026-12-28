@@ -203,7 +203,11 @@ export default function ChatRoomEditing() {
   return (
     <ScrollView keyboardShouldPersistTaps="handled" className={`${isDarkMode == "dark"? 'bg-black':'bg-white'}`} contentContainerStyle={{ padding: 16 }}>
       <Box className="items-center mb-6 border border-gray-200 dark:border-gray-800">
-        <TouchableOpacity onPress={() => setShowActionSheet(true)}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={isGroup ? 'Change group photo' : 'Change photo'}
+          onPress={() => setShowActionSheet(true)}
+        >
           {avatarUri ? (
             <Image source={{ uri: avatarUri }} style={{ width: 100, height: 100, borderRadius: 50 }} />
           ) : (
@@ -221,14 +225,16 @@ export default function ChatRoomEditing() {
               <>
                 <Text className={`mb-2 text-lg ${isDarkMode == "dark"? 'text-white':'text-black'} font-semibold`}>Group Name</Text>
                   <TextInput
+                    accessibilityLabel="Group name"
                     value={name}
                     onChangeText={setName}
                     placeholder="Enter room name"
                     className={`border border-gray-300 rounded px-3 py-2 ${isDarkMode == "dark"? 'text-white':'text-black'}`}
                   />
                 <TouchableOpacity
-                onPress={handleSave}
-                  className="bg-blue-500 rounded px-4 py-2 items-center mt-2"
+                  accessibilityRole="button"
+                  onPress={handleSave}
+                  className="min-h-12 justify-center bg-blue-600 rounded px-4 py-2 items-center mt-2"
                   >
                   <Text className="text-white font-semibold">Save</Text>
               </TouchableOpacity>
@@ -272,7 +278,7 @@ export default function ChatRoomEditing() {
           <GridItem  
           className="bg-background-50 p-6 rounded-md"
           _extra={{ className: 'col-span-8' }}>
-            <Text className="text-gray-400 text-center">No images and files yet.</Text>
+            <Text className="text-gray-600 dark:text-gray-400 text-center">No images and files yet.</Text>
           </GridItem>}
         </Grid>
 

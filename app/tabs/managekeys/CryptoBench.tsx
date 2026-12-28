@@ -50,11 +50,11 @@ export default function CryptoBench() {
                 </Text>
             </Box>
 
-            <Button onPress={run} isDisabled={running} size="md" action="primary" className="bg-blue-500 mb-4">
+            <Button onPress={run} isDisabled={running} size="md" action="primary" className="bg-blue-600 mb-4">
                 {running ? <Spinner color="white" /> : <ButtonText className="text-white">Run benchmark</ButtonText>}
             </Button>
 
-            {error !== '' && <Text className="mb-4 text-red-500">{error}</Text>}
+            {error !== '' && <Text className="mb-4 text-red-700 dark:text-red-400">{error}</Text>}
 
             {results.map((r) => (
                 <Box key={r.name} className="mb-2 rounded-xl border border-gray-200 dark:border-gray-700 p-3">

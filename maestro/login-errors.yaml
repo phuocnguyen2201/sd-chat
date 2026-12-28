@@ -23,11 +23,11 @@ appId: com.phuocng23000.sdchat
 # Sign-up validation (runs before anything is sent). Filled inputs lose the
 # placeholder text the flow taps on, so each case starts from a fresh screen.
 - tapOn:
-    text: "Input Field|Enter your email"
+    text: "Email|Enter your email"
     below: "Email"
 - inputText: "not-an-email"
 - tapOn:
-    text: "Input Field|Enter your password"
+    text: "Password|Enter your password"
     below: "Password"
 - inputText: "Long-enough-123!"
 - runFlow: subflows/dismiss-keyboard.yaml
@@ -39,11 +39,11 @@ appId: com.phuocng23000.sdchat
 - runFlow: subflows/show-login-form.yaml
 
 - tapOn:
-    text: "Input Field|Enter your email"
+    text: "Email|Enter your email"
     below: "Email"
 - inputText: "someone@example.com"
 - tapOn:
-    text: "Input Field|Enter your password"
+    text: "Password|Enter your password"
     below: "Password"
 - inputText: "short"
 - runFlow: subflows/dismiss-keyboard.yaml
@@ -55,11 +55,11 @@ appId: com.phuocng23000.sdchat
 - runFlow: subflows/show-login-form.yaml
 
 - tapOn:
-    text: "Input Field|Enter your email"
+    text: "Email|Enter your email"
     below: "Email"
 - inputText: "someone@example.com"
 - tapOn:
-    text: "Input Field|Enter your password"
+    text: "Password|Enter your password"
     below: "Password"
 - inputText: "alllowercase1"
 - runFlow: subflows/dismiss-keyboard.yaml
@@ -72,7 +72,7 @@ appId: com.phuocng23000.sdchat
 
 # Email only
 - tapOn:
-    text: "Input Field|Enter your email"
+    text: "Email|Enter your email"
     below: "Email"
 - inputText: ${EMAIL}
 - runFlow: subflows/dismiss-keyboard.yaml
@@ -82,7 +82,7 @@ appId: com.phuocng23000.sdchat
 
 # Wrong password
 - tapOn:
-    text: "Input Field|Enter your password"
+    text: "Password|Enter your password"
     below: "Password"
 - inputText: "wrong-password-123"
 - runFlow: subflows/dismiss-keyboard.yaml

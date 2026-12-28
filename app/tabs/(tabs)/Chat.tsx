@@ -1,4 +1,4 @@
-import { Avatar, AvatarBadge, AvatarFallbackText, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallbackText, AvatarImage } from '@/components/ui/avatar';
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
@@ -21,6 +21,7 @@ import {
   ConversationKeyLookup,
   PeerKeyWrapper,
 } from '@/utility/securedMessage/ConversationKeyResolver';
+import { useChatPreviews } from '@/utility/securedMessage/chatPreview';
 import { PeerKeyPins } from '@/utility/securedMessage/PeerKeyPins';
 import * as Notifications from 'expo-notifications';
 import PlusCircleIcon from 'lucide-react-native/dist/esm/icons/circle-plus';
@@ -45,6 +46,15 @@ import {
 
 const USERS_BAR_LIMIT = 15;
 
+/** The time of a message from today, or the date of an older one. */
+function shortTime(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
 /**
  * Chat Tab Screen
  * 
@@ -59,6 +69,7 @@ export default function Chat() {
 
   const [listUser, setListUser] = useState<UserProfile[]>([]);
   const [listChatRooms, setListChatRooms] = useState<Conversation[]>([]);
+  const previews = useChatPreviews(userId, listChatRooms);
   const [searchQuery, setSearchQuery] = useState<string>('');
   // Counts returns of the connection: each one reloads the chats and the people.
   const [reconnects, setReconnects] = useState(0);
@@ -466,14 +477,12 @@ export default function Chat() {
       const p1 = room.conversation_participants?.[1]?.profiles?.displayname || '';
       const participantName =
         room.conversation_participants?.[1]?.profiles?.id == userId ? p0 : p1;
-      const lastMsg =
-        room.messages?.length > 0 ? room.messages[room.messages.length - 1].content : '';
       return (
         participantName.toLowerCase().includes(q) ||
-        (lastMsg || '').toLowerCase().includes(q)
+        (previews[room.id] ?? '').toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, listChatRooms, userId]);
+  }, [searchQuery, listChatRooms, userId, previews]);
 
   const handleUserPress = async (users: any) => {
     if (!userId || !profile) {
@@ -721,7 +730,7 @@ export default function Chat() {
   if (!userId) {
     return (
       <Box className="flex-1 bg-white dark:bg-black items-center justify-center">
-        <Text className="text-gray-400">Please log in to view chats</Text>
+        <Text className="text-gray-600 dark:text-gray-400">Please log in to view chats</Text>
       </Box>
     );
   }
@@ -729,6 +738,10 @@ export default function Chat() {
   return (
     <Pressable
       style={{ flex: 1 }}
+      // Only catches taps outside the open row. As an accessibility element it
+      // would swallow the whole screen: VoiceOver can't enter one.
+      accessible={false}
+      importantForAccessibility="no"
       onPress={() => {
         if (activeChatId) {
           setActiveChatId(null);
@@ -744,6 +757,9 @@ export default function Chat() {
           </Heading>
           <Pressable 
             testID={automationLocatorsDataState.homeScreen.createGroupChat}
+            accessibilityRole="button"
+            accessibilityLabel="New group chat"
+            className="w-12 h-12 -my-3 -mr-3 items-center justify-center"
             onPress={() => setShowCreateGroupModal(true)}>
             <Icon
               as={PlusCircleIcon}
@@ -766,7 +782,7 @@ export default function Chat() {
         )}
 
         {/* Search Bar */}
-        <SearchBar onSearch={setSearchQuery} />
+        <SearchBar onSearch={setSearchQuery} isDarkMode={isDarkMode === 'dark'} />
       </Box>
 
       {/* Users Horizontal Scroll */}
@@ -778,6 +794,9 @@ export default function Chat() {
                   <Pressable
                     className="pr-4 items-center"
                     key={`${users.id}-${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={(users.displayname || 'U').trim()}
+                    accessibilityHint="Starts a chat"
                     onPress={() => handleUserPress(users)}
                   >
                     <Avatar size="lg" className="mb-2">
@@ -788,7 +807,6 @@ export default function Chat() {
                         source={{ uri: utilityFunction.buildFileUrl(users.files_profiles?.[0]|| null) || undefined }}
                         style={{ width: 40, height: 40 }}
                       />
-                      <AvatarBadge className="bg-green-500" />
                     </Avatar>
                     <Text className="text-xs text-center max-w-[70px]" numberOfLines={1}>
                       {users?.displayname || 'U'}
@@ -828,25 +846,23 @@ export default function Chat() {
 
                   
                   // Get last message info
-                  const lastMsg =
-                     room?.messages && room?.messages?.length > 0
-                      ? room.messages.at(-1)?.content
-                      : 'No messages yet';
+                  const preview = previews[room.id] ?? '';
+                  const time = shortTime(room.messages?.[0]?.created_at ?? room.created_at);
 
-                  // Get message type
-                  //const msg_type = room.messages?.[0]?.message_type ?? 'Text';
-
-                  // Format time
-                  const time = room.created_at
-                    ? new Date(room.created_at).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    : '';
+                  const askToDelete = () => {
+                    setChatToDelete(room.id);
+                    setShowDeleteChatDialog(true);
+                  };
 
                   return (
                     <Box key={`room-${room.id}-${index}`}>
                       <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={((is_group ? groupChatName : participantNames) || 'Chat').trim()}
+                        accessibilityValue={{ text: [preview, time].filter(Boolean).join(', ') }}
+                        // The long press can't be found with a screen reader.
+                        accessibilityActions={[{ name: 'delete', label: 'Delete chat' }]}
+                        onAccessibilityAction={askToDelete}
                         onLongPress={() => setActiveChatId(room.id)}
                         onPress={() => {
                           if (activeChatId === room.id) {
@@ -867,7 +883,6 @@ export default function Chat() {
                             </AvatarFallbackText>
                             <AvatarImage source={{ uri: groupChatName != '' && is_group ? groupAvatar : participantAvatar || undefined }} />
                           </Avatar>
-                          <Box className="absolute bottom-0 right-3 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-black" />
                         </Box>
 
                         <Box className="flex-1">
@@ -875,10 +890,10 @@ export default function Chat() {
                             <Text className="font-semibold text-typography-900 text-base">
                               {groupChatName != '' ? groupChatName : participantNames}
                             </Text>
-                            <Text className="text-xs text-gray-500">{time}</Text>
+                            <Text className="text-xs text-gray-600 dark:text-gray-400">{time}</Text>
                           </HStack>
                           <Text className="text-md" numberOfLines={1}>
-                            {lastMsg}
+                            {preview}
                           </Text>
                         </Box>
                       </Pressable>
@@ -892,14 +907,12 @@ export default function Chat() {
                         >
                           <Pressable
                             testID={automationLocatorsDataState.homeScreen.deleteChatButton}
-                            onPress={() => {
-                              setChatToDelete(room.id);
-                              setShowDeleteChatDialog(true);
-                            }}
+                            accessibilityRole="button"
+                            onPress={askToDelete}
                             className={`flex-row items-center px-4 py-3 border-b border-gray-100 dark:border-gray-800 ${isDarkMode == "dark"? 'bg-black':'bg-white'}`}
                           >
-                            <Icon as={Trash2Icon} size="sm" className="text-red-500 mr-2" />
-                            <Text className="text-red-500">Delete chat</Text>
+                            <Icon as={Trash2Icon} size="sm" className="text-red-700 dark:text-red-400 mr-2" />
+                            <Text className="text-red-700 dark:text-red-400">Delete chat</Text>
                           </Pressable>
                         </View>
                       )}
@@ -908,8 +921,8 @@ export default function Chat() {
                 })
               ) : (
                 <Box className="items-center mt-12">
-                  <Text className="text-gray-400 text-center">No conversations yet.</Text>
-                  <Text className="text-gray-400 text-center">
+                  <Text className="text-gray-600 dark:text-gray-400 text-center">No conversations yet.</Text>
+                  <Text className="text-gray-600 dark:text-gray-400 text-center">
                     Start chatting by selecting a user above!
                   </Text>
                 </Box>
@@ -925,7 +938,7 @@ export default function Chat() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <Heading className="text-typography-950 font-semibold" size="md">
-              <Text>Delete chat</Text>
+              <Text>Delete chat?</Text>
             </Heading>
           </AlertDialogHeader>
           <AlertDialogBody>
@@ -968,7 +981,7 @@ export default function Chat() {
  * The search input. It owns the typed text and passes it up only after a short
  * pause, so typing re-renders this bar, not the whole list on every key (#153).
  */
-function SearchBar({ onSearch }: { onSearch: (query: string) => void }) {
+function SearchBar({ onSearch, isDarkMode }: { onSearch: (query: string) => void; isDarkMode: boolean }) {
   const [text, setText] = useState('');
 
   useEffect(() => {
@@ -984,7 +997,7 @@ function SearchBar({ onSearch }: { onSearch: (query: string) => void }) {
         value={text}
         onChangeText={setText}
         className="text-gray-700 dark:text-gray-100 px-4"
-        placeholderTextColor="#9CA3AF"
+        placeholderTextColor={isDarkMode ? '#9CA3AF' : '#4B5563'}
       />
       {text !== '' ? (
         <Button

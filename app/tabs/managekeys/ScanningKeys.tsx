@@ -226,7 +226,7 @@ export default function ScanningKeys() {
                                 <Text className="mt-4 text-center text-sm">
                                     Pairing check: <Text className="font-bold">{pairingCheck}</Text>
                                 </Text>
-                                <Text className="mt-1 text-center text-xs text-gray-500">
+                                <Text className="mt-1 text-center text-xs text-gray-600 dark:text-gray-400">
                                     The other device shows the same check under its code.
                                 </Text>
                             </>
@@ -238,7 +238,7 @@ export default function ScanningKeys() {
                                 <Button
                                     action="primary"
                                     size="md"
-                                    className="bg-blue-500"
+                                    className="bg-blue-600"
                                     // push, not replace: keeps this screen underneath so
                                     // EnterPairingCode gets a header back button to it.
                                     onPress={() =>
@@ -254,7 +254,7 @@ export default function ScanningKeys() {
                         )}
 
                         <Box className="mt-8 w-full items-center">
-                            <Text className="mb-3 text-center text-xs text-gray-500">
+                            <Text className="mb-3 text-center text-xs text-gray-600 dark:text-gray-400">
                                 No other device to scan from?
                             </Text>
                             <Button
@@ -269,7 +269,7 @@ export default function ScanningKeys() {
 
                         {isRecovery && (
                             <Box className="mt-8 w-full items-center">
-                                <Text className="mb-3 text-center text-xs text-gray-500">
+                                <Text className="mb-3 text-center text-xs text-gray-600 dark:text-gray-400">
                                     No backup either? This account&apos;s messages cannot be
                                     recovered without its key.
                                 </Text>
@@ -352,7 +352,7 @@ export default function ScanningKeys() {
                     <VStack space="md" className="items-center rounded-2xl bg-white px-10 py-8 dark:bg-black">
                         <Spinner size="large" color="grey" />
                         <Text className="text-base font-semibold">Deleting your account</Text>
-                        <Text className="text-xs text-gray-500">This can take a moment</Text>
+                        <Text className="text-xs text-gray-600 dark:text-gray-400">This can take a moment</Text>
                     </VStack>
                 </Box>
             </Modal>

@@ -16,6 +16,7 @@ import {
   MotionComponentProps,
 } from '@legendapp/motion';
 import { View, Pressable, ScrollView, ViewStyle } from 'react-native';
+import { useFocusOnMount, useHidesScreenBehind } from '@/utility/overlayAccessibility';
 
 const SCOPE = 'ALERT_DIALOG';
 
@@ -75,7 +76,7 @@ const alertDialogContentStyle = tva({
 });
 
 const alertDialogCloseButtonStyle = tva({
-  base: 'group/alert-dialog-close-button z-10 rounded-sm p-2 data-[focus-visible=true]:bg-background-100 web:cursor-pointer outline-0',
+  base: 'group/alert-dialog-close-button z-10 rounded-sm min-h-12 min-w-12 -my-3 -mr-3 items-center justify-center data-[focus-visible=true]:bg-background-100 web:cursor-pointer outline-0',
 });
 
 const alertDialogHeaderStyle = tva({
@@ -131,6 +132,7 @@ const AlertDialog = React.forwardRef<
   React.ComponentRef<typeof UIAccessibleAlertDialog>,
   IAlertDialogProps
 >(function AlertDialog({ className, size = 'md', ...props }, ref) {
+  useHidesScreenBehind(!!props.isOpen);
   return (
     <UIAccessibleAlertDialog
       ref={ref}
@@ -192,6 +194,7 @@ const AlertDialogCloseButton = React.forwardRef<
   return (
     <UIAccessibleAlertDialog.CloseButton
       ref={ref}
+      accessibilityLabel="Close"
       {...props}
       className={alertDialogCloseButtonStyle({
         class: className,
@@ -204,9 +207,13 @@ const AlertDialogHeader = React.forwardRef<
   React.ComponentRef<typeof UIAccessibleAlertDialog.Header>,
   IAlertDialogHeaderProps
 >(function AlertDialogHeader({ className, ...props }, ref) {
+  // A dialog opens where the user is not, so take a screen reader to its title.
+  const header = useFocusOnMount();
+  // gluestack types this ref as the props, not the view.
+  React.useImperativeHandle(ref, () => header.current as never);
   return (
     <UIAccessibleAlertDialog.Header
-      ref={ref}
+      ref={header as never}
       {...props}
       className={alertDialogHeaderStyle({
         class: className,

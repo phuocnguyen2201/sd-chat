@@ -9,11 +9,15 @@ import { useSession } from '@/utility/session/SessionProvider';
 import { DeviceIdentity } from '@/utility/securedMessage/DeviceIdentity';
 import { LocalPairingCode } from '@/utility/securedMessage/LocalPairingCode';
 import { LocalKeyTransfer } from '@/utility/securedMessage/LocalKeyTransfer';
+import { announce } from '@/utility/announce';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
 
 type Phase = 'loading' | 'showing' | 'expired';
 
 const POLL_INTERVAL_MS = 2000;
+
+/** Digit by digit, not "four thousand and twelve". */
+const spoken = (code: string) => code.split('').join(' ');
 
 /**
  * Sits between biometric auth and the existing QR "Share Keys" flow
@@ -55,6 +59,7 @@ export default function PairingCode() {
             setCode(result.code);
             setExpiresAt(new Date(result.expiresAt).getTime());
             setPhase('showing');
+            announce(`Pairing code: ${spoken(result.code)}`);
         } catch (error) {
             Alert.alert('Error', error instanceof Error ? error.message : 'Failed to generate a pairing code');
             router.replace('/tabs/(tabs)/Settings');
@@ -108,6 +113,7 @@ export default function PairingCode() {
                 stopPolling();
                 LocalKeyTransfer.clearIssuedCode();
                 setPhase('expired');
+                announce('Pairing code expired');
             }
         };
 
@@ -115,6 +121,10 @@ export default function PairingCode() {
         const timer = setInterval(tick, 1000);
         return () => clearInterval(timer);
     }, [phase, expiresAt]);
+
+    useEffect(() => {
+        if (phase === 'showing' && timeLeft === 10) announce('10 seconds left');
+    }, [phase, timeLeft]);
 
     // Poll for the other device entering the code correctly, then hand off
     // to the existing (unchanged) QR-sharing flow.
@@ -172,15 +182,15 @@ export default function PairingCode() {
 
                 {phase === 'showing' && (
                     <>
-                        <Text className="text-5xl font-bold tracking-widest mb-4">{code}</Text>
-                        <Text className="text-gray-500">{timeLeft}s</Text>
+                        <Text accessibilityLabel={spoken(code)} className="text-5xl font-bold tracking-widest mb-4">{code}</Text>
+                        <Text accessibilityLabel={`${timeLeft} seconds left`} className="text-gray-600 dark:text-gray-400">{timeLeft}s</Text>
                     </>
                 )}
 
                 {phase === 'expired' && (
                     <>
                         <Text className="mb-4 text-center">Code expired.</Text>
-                        <Button onPress={generateCode} size="md" action="primary" className="bg-blue-500" style={{ width: '100%' }}>
+                        <Button onPress={generateCode} size="md" action="primary" className="bg-blue-600" style={{ width: '100%' }}>
                             <ButtonText className="text-white">Generate a new code</ButtonText>
                         </Button>
                     </>

@@ -89,21 +89,21 @@ export default function EnableBiometric() {
                         <Button onPress={() => setActiveDialog('touchID')}
                             size="md"
                             action="primary"
-                            className="bg-blue-500 mb-4">
+                            className="bg-blue-600 mb-4">
                             <ButtonText className="text-white">Enable Touch ID</ButtonText>
                         </Button>
 
                         <Button onPress={() => setActiveDialog('faceID')}
                             size="md"
                             action="primary"
-                            className="bg-blue-500 mb-4">
+                            className="bg-blue-600 mb-4">
                             <ButtonText className="text-white">Enable Face ID</ButtonText>
                         </Button>
 
                         <Button size="md"
                             action="primary"
-                            className="bg-blue-500" onPress={() => handleSkip()}>
-                            <ButtonText className="dark:text-gray-300">Skip</ButtonText>
+                            className="bg-blue-600" onPress={() => handleSkip()}>
+                            <ButtonText className="text-white">Skip</ButtonText>
                         </Button>
                     </View>
                 </View>
@@ -120,7 +120,7 @@ export default function EnableBiometric() {
                             </Text>
                         </AlertDialogBody>
                         <AlertDialogFooter>
-                            <Button size="sm" onPress={activeDialogData?.onConfirm} className="bg-blue-500">
+                            <Button size="sm" onPress={activeDialogData?.onConfirm} className="bg-blue-600">
                                 <ButtonText className="text-white">Allow</ButtonText>
                             </Button>
                             <Button

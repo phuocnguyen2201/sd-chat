@@ -3,6 +3,7 @@ import { Icon } from "@/components/ui/icon";
 import ForwardIcon from "lucide-react-native/dist/esm/icons/forward";
 import Trash2Icon from "lucide-react-native/dist/esm/icons/trash-2";
 import EditIcon from "lucide-react-native/dist/esm/icons/square-pen";
+import { useFocusOnMount } from "@/utility/overlayAccessibility";
 import { automationLocatorsDataState } from "@/constants/automationLocatorsDataState";
 type MessageActionProps = {
   readonly messageId: string;
@@ -31,6 +32,10 @@ export function MessageAction({
   onForward,
   onDelete,
 }: MessageActionProps) {
+  // The panel opens above the message, where a screen reader user would not look
+  // for it, so take them to its first button.
+  const firstButton = useFocusOnMount();
+
   const handleAction = (actionId: string) => {
     switch (actionId) {
       case "edit":
@@ -50,10 +55,12 @@ export function MessageAction({
   return (
     <View style={[styles.panel, isDarkMode && styles.panelDark]}>
       <View style={styles.row}>
-        {REACTIONS.map((emoji) => (
+        {REACTIONS.map((emoji, index) => (
           <TouchableOpacity
             key={emoji}
+            ref={index === 0 ? firstButton : undefined}
             accessibilityRole="button"
+            accessibilityLabel={`React with ${emoji}`}
             onPress={() => onReaction?.(messageId, emoji)}
             style={styles.reaction}
           >
@@ -113,9 +120,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   reaction: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
   },

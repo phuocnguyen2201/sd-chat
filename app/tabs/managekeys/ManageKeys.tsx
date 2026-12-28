@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
@@ -14,6 +14,7 @@ import { LocalPairingCode } from '@/utility/securedMessage/LocalPairingCode';
 import { DeviceIdentity } from '@/utility/securedMessage/DeviceIdentity';
 import { hasVaultBackup } from '@/utility/securedMessage/VaultBackup';
 import { CRYPTO_BENCH_ENABLED } from './CryptoBench';
+import { announce } from '@/utility/announce';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
 
 type Phase = 'idle' | 'show_sealed';
@@ -161,6 +162,7 @@ export default function ManageKeys() {
             setPairingCheck(LocalKeyTransfer.pairingCheck(peerKey, peerKemKey));
             setTimeLeft(QR_TTL_SECONDS);
             setPhase('show_sealed');
+            announce(`QR code ready for ${QR_TTL_SECONDS} seconds. Point the other device's camera at the middle of this screen.`);
         } catch {
             Alert.alert('Error', 'Failed to prepare keys for the other device');
             setPhase('idle');
@@ -192,8 +194,10 @@ export default function ManageKeys() {
             setSealedQr('');
             setPairingCheck('');
             setPhase('idle');
+            announce('QR code expired');
             return;
         }
+        if (timeLeft === 10) announce('10 seconds left');
 
         const timer = setInterval(() => {
             setTimeLeft((currentTime) => Math.max(currentTime - 1, 0));
@@ -223,7 +227,7 @@ export default function ManageKeys() {
                     onPress={() => router.push('/tabs/managekeys/PairingCode')}
                     size="md"
                     action="primary"
-                    className="bg-blue-500 mb-4"
+                    className="bg-blue-600 mb-4"
                 >
                     <ButtonText className="text-white">Share Keys</ButtonText>
                 </Button>
@@ -232,18 +236,29 @@ export default function ManageKeys() {
             {phase === 'show_sealed' && (
                 <>
                     <Box className="items-center mb-6 rounded-2xl border border-gray-200 bg-white p-4">
-                        {sealedQr !== '' ? <QRCode value={sealedQr} size={260} quietZone={16} ecl="L" /> : <Text>No keys available to generate QR code.</Text>}
+                        {sealedQr !== '' ? (
+                            <View accessible accessibilityRole="image" accessibilityLabel="Key QR code">
+                                <QRCode value={sealedQr} size={260} quietZone={16} ecl="L" />
+                            </View>
+                        ) : <Text>No keys available to generate QR code.</Text>}
                     </Box>
                     <Text className="self-center text-center text-sm">
                         Pairing check: <Text className="font-bold">{pairingCheck}</Text>
                     </Text>
-                    <Text className="mt-1 self-center text-center text-xs text-gray-500">
+                    <Text className="mt-1 self-center text-center text-xs text-gray-600 dark:text-gray-400">
                         The other device should show the same check. If it doesn&apos;t, tap Done and start again.
                     </Text>
-                    <Text className="mt-4 self-center text-center text-xl font-bold">
+                    <Text
+                        accessibilityLabel={timeLeft > 0 ? `${timeLeft} seconds left` : 'QR expired'}
+                        className="mt-4 self-center text-center text-xl font-bold"
+                    >
                         {timeLeft > 0 ? `${timeLeft}s` : 'QR expired'}
                     </Text>
                     <Text className="mt-4 self-center text-center">Now scan this on the other device to finish syncing.</Text>
+                    <Text className="mt-2 self-center text-center text-xs text-gray-600 dark:text-gray-400">
+                        Hard to scan in time? Use &quot;Back up my key&quot; below, then &quot;Recover from backup&quot; on
+                        the other device. That way needs a passphrase, not a camera.
+                    </Text>
                     <Button onPress={cancel} size="md" action="secondary" className="mt-4 mb-4">
                         <ButtonText>Done</ButtonText>
                     </Button>
@@ -256,7 +271,7 @@ export default function ManageKeys() {
             <Button onPress={() => { router.push('/tabs/managekeys/EnterPairingCode'); }}
                 size="md"
                 action="primary"
-                className="bg-blue-500 mb-4">
+                className="bg-blue-600 mb-4">
                 <ButtonText className="text-white">Receive Keys</ButtonText>
             </Button>
 
@@ -275,7 +290,7 @@ export default function ManageKeys() {
                 isDisabled={checkingBackup}
                 size="md"
                 action="primary"
-                className="bg-blue-500 mb-8">
+                className="bg-blue-600 mb-8">
                 <ButtonText className="text-white">Back up my key</ButtonText>
             </Button>
 

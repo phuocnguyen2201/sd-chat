@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Platform, Pressable } from 'react-native';
-import { Link } from 'expo-router';
+import { AccessibilityProps, Alert, Image, Linking, Platform, Pressable } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Text } from '@/components/ui/text';
 import { LinkText } from '@/components/ui/link';
@@ -18,6 +17,10 @@ interface EncryptedAttachmentProps {
   isCurrentUser?: boolean;
   onPressImage?: (uri: string) => void;
   onLongPress?: () => void;
+  /** Said by screen readers before the attachment, e.g. "You". */
+  sender?: string;
+  /** Screen reader actions for the message this belongs to. */
+  optionProps?: Pick<AccessibilityProps, 'accessibilityActions' | 'onAccessibilityAction'>;
 }
 
 /*
@@ -45,6 +48,8 @@ export default function EncryptedAttachment({
   isCurrentUser,
   onPressImage,
   onLongPress,
+  sender,
+  optionProps,
 }: EncryptedAttachmentProps) {
   const [localUri, setLocalUri] = useState<string | null>(null);
   const isEncrypted = !!message.nonce;
@@ -133,6 +138,11 @@ export default function EncryptedAttachment({
   }, [isEncrypted, conversationKey, !file, message.id, message.content, message.nonce, message.wrapped_key, message.key_nonce, legacyUrl]);
 
   const uri = isEncrypted ? localUri : legacyUrl;
+  const senderPrefix = sender ? `${sender}: ` : '';
+  // Tells apart several photos from one person, which otherwise sound the same.
+  const sentAt = message.created_at
+    ? new Date(message.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '';
 
   const shareLocalFile = async () => {
     if (!uri) return;
@@ -175,7 +185,7 @@ export default function EncryptedAttachment({
       { text: 'Save to device', onPress: saveToDevice },
       { text: 'Share', onPress: shareLocalFile },
       { text: 'Cancel', style: 'cancel' },
-    ]);
+    ], { cancelable: true }); // Back closes it.
   };
 
   if (kind === 'image') {
@@ -186,11 +196,18 @@ export default function EncryptedAttachment({
       return <Text>Loading…</Text>;
     }
     return (
-      <Pressable onPress={() => onPressImage?.(uri)} onLongPress={onLongPress}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${senderPrefix}photo`}
+        accessibilityValue={{ text: sentAt }}
+        accessibilityHint="Opens the photo full screen"
+        {...optionProps}
+        onPress={() => onPressImage?.(uri)}
+        onLongPress={onLongPress}
+      >
         <Image
           source={{ uri }}
           className="w-48 h-48 rounded-lg"
-          alt="image"
           onError={(e) => console.log('Image error:', e.nativeEvent.error)}
         />
       </Pressable>
@@ -204,7 +221,15 @@ export default function EncryptedAttachment({
 
   if (isEncrypted) {
     return (
-      <Pressable onPress={openLocalFile}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${senderPrefix}file ${displayName || 'loading'}`}
+        accessibilityValue={{ text: sentAt }}
+        accessibilityHint="Opens options to share or save the file"
+        {...optionProps}
+        onPress={openLocalFile}
+        onLongPress={onLongPress}
+      >
         <LinkText className={`${isCurrentUser ? 'text-white' : 'text-black'} text-xl`}>
           {displayName || 'Loading…'}
         </LinkText>
@@ -218,7 +243,17 @@ export default function EncryptedAttachment({
   }
 
   return (
-    <Link href={legacyUrl as '/'} target="_blank" rel="noopener noreferrer">
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${senderPrefix}file ${file?.filename || ''}`.trim()}
+      accessibilityValue={{ text: sentAt }}
+      accessibilityHint="Opens the file"
+      {...optionProps}
+      onPress={() => {
+        if (legacyUrl) Linking.openURL(legacyUrl).catch((error) => console.error('Unable to open file:', error));
+      }}
+      onLongPress={onLongPress}
+    >
       <LinkText className={`${isCurrentUser ? 'text-white' : 'text-black'} text-xl`}>
         {file?.filename || ''}
       </LinkText>
@@ -227,6 +262,6 @@ export default function EncryptedAttachment({
         size="lg"
         className={`mt-0.5 text-info-600 ${isCurrentUser ? 'text-white' : 'text-black'}`}
       />
-    </Link>
+    </Pressable>
   );
 }

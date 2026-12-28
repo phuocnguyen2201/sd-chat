@@ -1,5 +1,12 @@
 # In Progress / Open Items
 
+## Accessibility (2026-12-28): code done, device test pending, not committed
+1. Run the device test in `documentation/accessibility/accessibility-audit.md` on a real iPhone and Android phone: speech, focus, custom actions, and the reading order of the message list (L7).
+2. Decide whether the key QR may last longer than 30 s (M3): longer helps people who can't see the screen, but leaves the code on display longer.
+3. Run the edited Maestro flows (listed in the report). They change real accounts, so use test ones.
+4. Not opened after the change: Manage Keys, Pairing Code, Complete Profile, photo viewer, file messages.
+5. Dev only: Metro crashes when a Tailwind class not used before is added while it runs (`react-native-css-interop` calls Metro's change handler with an old event shape). Restart `npx expo start`.
+
 ## Performance (2026-12-27): measured, not done
 1. Sign and verify with `@noble/curves` Ed25519 instead of tweetnacl: in Node sign 3.06 -> 0.37 ms, verify 5.33 -> 1.49 ms, identical signatures. Keep tweetnacl for X25519 (noble was slower: 0.96 vs 0.58 ms).
 2. Attachments: keep the decrypted file (or the ciphertext) on disk; now it is downloaded and decrypted every time a message mounts.
@@ -16,9 +23,9 @@
 
 ## Two-device smoke test (2026-12-27, Android 16 + 17 emulators, dev build): found, not fixed
 Items 1, 2, 3 and 6 (missed messages, blank screen after Back, deletes, reactions) are fixed, see progress.md. Not checked on a release build or iOS.
-4. Medium: chat list goes stale (no refresh after sending/receiving), previews show ciphertext, and the time is `room.created_at`, not the last message.
+4. Medium: chat list goes stale while it is open (it reloads on focus and on a push).
 7. Medium (code only): a room loads its newest 25 messages and has no way to load older ones.
-8. Low: a group can be created with only yourself; deselecting someone leaves their name in the group name (code only); green "online" dots are hard-coded; Android Back doesn't close the file dialog.
+8. Low: a group can be created with only yourself; deselecting someone leaves their name in the group name (code only).
 Not tested: push notifications (need a physical device), QR pairing, key recovery, dark-mode sweep, image zoom.
 
 ## Key recovery Back fix (2026-12-27): code + test done, device check pending

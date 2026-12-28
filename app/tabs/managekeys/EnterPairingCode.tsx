@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
+import { StatusText } from '@/components/StatusText';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Input, InputField } from '@/components/ui/input';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -151,6 +152,7 @@ export default function EnterPairingCode() {
 
                 <Input className="rounded-lg border border-gray-300 dark:border-gray-600" style={{ width: 160 }}>
                     <InputField
+                        accessibilityLabel="Pairing code"
                         keyboardType="number-pad"
                         maxLength={4}
                         value={digits}
@@ -163,17 +165,17 @@ export default function EnterPairingCode() {
                 </Input>
 
                 {statusMessage !== '' && (
-                    <Text className="mt-4 text-center text-red-500">
+                    <StatusText message={statusMessage} className="mt-4 text-center text-red-700 dark:text-red-400">
                         {statusMessage}
                         {locked ? ` (${lockCountdown}s)` : ''}
-                    </Text>
+                    </StatusText>
                 )}
 
                 <Button
                     onPress={submit}
                     size="md"
                     action="primary"
-                    className="bg-blue-500 mt-6"
+                    className="bg-blue-600 mt-6"
                     style={{ width: '100%' }}
                     disabled={submitting || locked || digits.length !== 4}
                 >

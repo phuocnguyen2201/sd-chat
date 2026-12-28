@@ -13,7 +13,8 @@ import { profileAPI } from '@/utility/messages';
 import { router } from 'expo-router';
 import { Divider } from '@/components/ui/divider';
 import { Files, UserProfile } from '@/utility/types/supabse';
-import { Pressable } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spinner } from '@/components/ui/spinner';
 
 import { Avatar, AvatarFallbackText, AvatarImage, AvatarBadge } from '@/components/ui/avatar';
@@ -34,6 +35,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Constants } from '@/constants/Constants';
 
 export default function CompleteProfile() {
+  const insets = useSafeAreaInsets();
 
   const Const = Constants.ASYNC_STORAGE_KEYS;
   const { user, profile, refreshProfile } = useSession();
@@ -146,8 +148,10 @@ export default function CompleteProfile() {
       <Box className="absolute h-[500px] w-[500px] lg:w-[700px] lg:h-[700px]">
 
         </Box>
-         <Box className="flex flex-1 items-center mx-5 lg:my-24 lg:mx-32 py-safe">
-                  <Box className="flex-1 justify-center items-center h-auto w-[300px] lg:h-auto lg:w-[400px]">
+         {/* Scrolls when large text makes the form taller than the screen. */}
+         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+         <Box className="flex grow items-center mx-5 lg:my-24 lg:mx-32 py-safe">
+                  <Box className="grow justify-center items-center h-auto w-[300px] lg:h-auto lg:w-[400px]">
          {/*
            The surface here is `background-900`, which gluestack mirrors across
            themes - dark under the light theme, light under the dark one. The
@@ -160,11 +164,11 @@ export default function CompleteProfile() {
               <VStack space="lg">
                 <Text className="text-typography-100">Display Name</Text>
                 <Input className={inputFocusClassName}>
-                  <InputField testID={automationLocatorsDataState.completeProfileScreen.displayNameInput} type="text" className="text-typography-100" value={displayName} onChangeText={setDisplayName} />
+                  <InputField testID={automationLocatorsDataState.completeProfileScreen.displayNameInput} accessibilityLabel="Display name" type="text" className="text-typography-100" value={displayName} onChangeText={setDisplayName} />
                 </Input>
                 <Box className="flex-row flex-wrap justify-between gap-2 mt-4">
 
-                <Pressable onPress={() => {
+                <Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={() => {
                   setShowActionsheet(true);
 
                 }
@@ -176,7 +180,6 @@ export default function CompleteProfile() {
                         uri: `${avatar}`,
                       }}
                     />
-                    <AvatarBadge />
                   </Avatar>
             </Pressable>
 
@@ -219,6 +222,7 @@ export default function CompleteProfile() {
       </Actionsheet>
         </Box>
       </Box>
+      </ScrollView>
     </Box>
   );
 }
