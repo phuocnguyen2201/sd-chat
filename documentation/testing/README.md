@@ -5,7 +5,7 @@ The project has two layers of tests:
 
 | Layer | Tool | What it covers | Where |
 |---|---|---|---|
-| Unit | Jest (`jest-expo` preset) | Encryption, key handling, uploads, the session and the copy of chats kept on the phone, with Supabase and native modules mocked | `utility/**/__tests__/*.test.ts(x)` |
+| Unit | Jest (`jest-expo` preset) | Encryption, key handling, uploads, the session, the copy of chats kept on the phone and what screen readers are given, with Supabase and native modules mocked | `utility/**/__tests__/`, `components/__tests__/` |
 | End-to-end | Maestro | The real release APK on an Android emulator, against the real Supabase project | `maestro/*.yaml` |
 
 Performance (crypto timing, render regressions, runtime FPS/CPU/RAM, bundle size) has its own page: [performance.md](performance.md).
@@ -122,6 +122,20 @@ Tests `senderVerifies`, which runs before a notification shows any text:
 - unsigned messages pass while no cutoff is set;
 - a tampered message is refused.
 
+### `securedMessage/__tests__/chatPreview.test.ts`: chat list previews
+- Shows the text, with "You: " before your own.
+- Never shows text without the conversation key, for a changed message, or for a sender with no pinned key.
+- Names photos, files and empty chats, and copes with rows saved by older app versions.
+
+### `components/__tests__/inputAccessibility.test.tsx`: names of form fields
+A field takes its name from `aria-label`, then `accessibilityLabel`, then the placeholder. The wrapper isn't an element itself, and a show/hide button inside it can be reached.
+
+### `components/__tests__/screenReader.test.tsx`: shared accessibility pieces
+- `StatusText` is announced once, not on every tick of a countdown.
+- A recipient is a checkbox with its checked state.
+- "More options" is outside the account card.
+- An open dialog hides the screen behind it, and closing it brings the screen back.
+
 ### `utility/__tests__/emojiSearch.test.ts`: emoji search
 Name matches come before keyword matches, words match from their start in any order, and the number of results is limited.
 
@@ -159,6 +173,8 @@ The chat flows need two seeded users in the database, **"Android Simulator"** an
 **Run in CI, in this order:** `send-messages`, `send-reaction`, `close-reaction-panel`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`, `offline-mode`.
 
 **`offline-mode`** turns on airplane mode, restarts the app, and checks that the chat list and a saved message show, and that a message that can't be sent stays in the input. Back online, it sends that same text. It runs last and always turns airplane mode off, even when it fails. Android only: Maestro can't set airplane mode on iOS. It passes on an emulator with a dev build but hasn't run in CI yet.
+
+**Text to match:** on iOS an accessibility label replaces the visible text, and a message includes its sender ("You: Testing message"). Prefer a `testID`. While a dialog is open, the screen behind it is hidden from iOS flows. On Android, Maestro still lists it; `uiautomator dump --compressed` shows what TalkBack can reach.
 
 **Run by hand only:**
 

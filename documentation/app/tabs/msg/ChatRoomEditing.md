@@ -11,7 +11,7 @@ This stack screen displays conversation details and shared media. It supports ed
 - Allows a group avatar to be selected from the gallery or captured with the camera.
 - For one-to-one conversations, shows the other participant's avatar and display name without a group-name editor.
 - Loads image and file records for the conversation through `filesAPI.getFilesAndImagesOnly()`.
-- Displays images with the `ZoomImage` viewer and files as links.
+- Displays images with the `ZoomImage` viewer. Files open the same save and share options as in the chat; unencrypted files from before attachment encryption open their link.
 - Shows `No images and files yet.` when no shared media is available.
 
 ## Navigation

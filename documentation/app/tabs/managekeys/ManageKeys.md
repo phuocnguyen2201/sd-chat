@@ -15,6 +15,7 @@
    - Checks `LocalKeyTransfer.verifyKeyProof(userId, code, key, proof)`. If it fails, nothing is shared.
    - Builds the payload with `buildKeySyncPayload()` (the private key plus every conversation key) and **seals it** with `DevicePairing.sealForPeer(key, payload)` (X25519 ECDH → HKDF-SHA512 → ChaCha20-Poly1305).
    - Renders the resulting `pair_data` JSON as the QR (`show_sealed` phase) with a 30 s countdown, plus a 4-character **pairing check** (`LocalKeyTransfer.pairingCheck(key)`).
+   - Screen readers hear that the QR is ready, "10 seconds left" and "QR code expired". A line under the QR points people who can't scan in time to the passphrase backup. Whether 30 s should be longer is an open security decision (`in-progress.md`).
    - If the QR text would exceed 2,900 characters (too many conversations), it refuses and points to "Back up my key".
 5. The receiving device scans that QR in `ScanningKeys` and opens it with its one-time secret. See `ScanningKeys.md`.
 

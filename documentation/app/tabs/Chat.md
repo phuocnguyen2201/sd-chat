@@ -10,21 +10,20 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 ### User List
 - **Horizontal Scrollable List**: Shows up to 15 users (excluding the current user). Searching asks the server, so anyone outside those 15 can still be found
 - **User Avatars**: Shows user avatars with fallback text (first 2 characters of display name)
-- **Availability Indicator**: Displays a green avatar badge; this is a visual indicator, not a documented presence subscription.
 - **Start New Chat**: Tap on any user to start or continue a conversation
 
 ### Conversation List
 - **Conversation Display**: Shows all conversations the user is part of
 - **Participant Information**: Displays the other participant's name and avatar
-- **Last Message Preview**: Shows the last message's `content` as stored. For encrypted messages that is ciphertext (known issue)
-- **Timestamp**: Displays the time the conversation was created, not the last message (known issue)
+- **Last Message Preview**: The last message, decrypted on the phone by `useChatPreviews()` (see [utility](../../utility/README.md#securedmessagechatpreviewts)). Your own messages start with "You: ", attachments show as "Photo" or "File". If the key isn't on this phone or the sender can't be verified, it says "Open the chat to read this message"
+- **Timestamp**: The last message's time if it was sent today, otherwise its date. A chat without messages uses the time it was created
 - **Empty State**: Shows a message when no conversations exist
 
 ### Search Functionality
 - **Search**: Filters users and conversations 150 ms after typing stops
 - **Search Criteria**:
   - Users: Display name, searched on the server
-  - Conversations: Participant name. The stored last message is also compared, but it is ciphertext, so message text can't be searched
+  - Conversations: Participant name and the preview text. Older messages aren't searched
 
 ### Saved List and Refresh
 - The list saved on the phone is shown first, then replaced by the server's.
@@ -35,7 +34,8 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 ### Delete Chat (added 2026-09-16, commit `4e02cce`)
 - Long-pressing a conversation row (`onLongPress`) selects it (`activeChatId`) and reveals an inline "Delete chat" row below it, instead of navigating.
 - Tapping elsewhere on the screen (a `Pressable` wrapping the whole tab) or tapping the same row again clears the selection.
-- Tapping "Delete chat" opens a confirmation `AlertDialog` ("This removes the chat from your list. The other participant keeps their copy.").
+- Screen readers get the same thing as a "Delete chat" action on the row, because a long press can't be found with one.
+- "Delete chat" opens a confirmation `AlertDialog` titled "Delete chat?" ("This removes the chat from your list. The other participant keeps their copy.").
 - On confirm, `handleDeleteChat()` calls `conversationAPI.leaveConversation(conversationId, userId)` (`utility/messages.ts`) — deletes only the current user's `conversation_participants` row, then removes the room from local state, clears its cached key (`ConversationKeyManager.clear`), deletes its saved messages (`SnapShot.deleteSnapshotByConversationId`), and fetches the list again so the saved list no longer has it. This is a leave-for-me action, not delete-for-everyone: the other participant's copy and the message history are untouched.
 - The delete-chat row's `testID` is `automationLocatorsDataState.homeScreen.deleteChatButton`.
 
@@ -56,6 +56,7 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 - `listUser`: Users shown in the users bar (at most 15)
 - `listChatRooms`: List of all conversations
 - `searchQuery`: Current search text
+- `previews`: Preview text by conversation id, from `useChatPreviews()`. Kept in memory only
 - `filteredChatRooms`, `filteredUsers`: Derived from the above with `useMemo`, not state
 - `reconnects`: Counts returns of the realtime connection; each one reloads the chats and the users bar
 
@@ -110,11 +111,12 @@ When a user taps on a conversation or user:
 - `@/utility/push-notification/push-Notification`: Push notification handling
 - `@/utility/securedMessage/secured`: Message encryption
 - `@/utility/securedMessage/ConversationKeyManagement`: Key management
+- `@/utility/securedMessage/chatPreview`: Decrypted previews
 
 ## UI Components Used
 - `Box`, `HStack`, `VStack`: Layout components
 - `Heading`, `Text`: Text components
 - `Input`, `InputField`: Search input
-- `Avatar`, `AvatarBadge`, `AvatarFallbackText`, `AvatarImage`: User avatars
+- `Avatar`, `AvatarFallbackText`, `AvatarImage`: User avatars
 - `Pressable`: Touchable components
 - `ScrollView`: Scrollable containers

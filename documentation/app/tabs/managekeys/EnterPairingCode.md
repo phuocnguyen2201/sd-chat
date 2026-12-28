@@ -12,7 +12,9 @@
    - `verified: true` → navigates to `/tabs/managekeys/ScanningKeys` (passing `recovery` through). The one-time key stays in memory for the scanner. Leaving without verifying wipes it.
    - `locked: true` → shows a lockout message with a live countdown (`retryAfterSeconds`) during which the input stays disabled.
    - otherwise → shows "Incorrect code. N attempt(s) left." and clears the input for another try.
-4. `Cancel` returns to Settings without submitting anything. In recovery mode (`?recovery=1`, set by the key guard in `IdentityKeyGuard.ts`) Settings is out of reach, so the button becomes "No other device?" and opens `ScanningKeys`, which holds the backup and delete-account exits.
+
+   Both messages use `StatusText`, so a screen reader says them once and not on every tick of the countdown.
+4. `Cancel` returns to Settings without submitting anything. In recovery mode (`?recovery=1`, set by the key guard in `IdentityKeyGuard.ts`) Settings is out of reach, so the button becomes "Back to other options" and goes to `ScanningKeys`, which holds the backup and delete-account exits.
 
 The ScrollView uses `keyboardShouldPersistTaps="handled"`, so the first tap on Verify submits instead of only closing the number pad.
 

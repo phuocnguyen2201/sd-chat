@@ -18,7 +18,7 @@
 
 ## The way out when there is nothing to scan
 
-Below the camera, this screen offers `Recover from backup`, which pushes `/tabs/managekeys/RecoverKey`. That matters most when the key guard has sent someone to `EnterPairingCode` with `?recovery=1` — a device holding no usable key, whose owner may have no second device to scan from. `EnterPairingCode` in recovery mode links here ("No other device?") without a pairing in progress. The `recovery=1` branch additionally offers account deletion, as the last resort when neither a QR nor a backup exists.
+Below the camera, this screen offers `Recover from backup`, which pushes `/tabs/managekeys/RecoverKey`. That matters most when the key guard has sent someone to `EnterPairingCode` with `?recovery=1` — a device holding no usable key, whose owner may have no second device to scan from. `EnterPairingCode` in recovery mode links here ("Back to other options") without a pairing in progress. The `recovery=1` branch additionally offers account deletion, as the last resort when neither a QR nor a backup exists.
 
 See `RecoverKey.md` for what recovery restores (the identity key) and what it does not (conversation keys, which come back lazily through `ConversationKeyResolver`).
 
@@ -30,6 +30,7 @@ The QR is only useful to the device holding the one-time secret made in `EnterPa
 
 - **`autofocus="on"` is required.** `expo-camera` internally resolves `newProps.autoFocus = props?.autofocus ?? 'off'`, so omitting the prop leaves the camera with focus **locked**, which struggles with a dense QR at close range.
 - The preview is wrapped in a `Box` carrying the themed border (`border-gray-300` / `dark:border-gray-600`). `CameraView` is a native component and is not wired into NativeWind in this project, so `className` cannot be applied to it directly — theme-aware styling has to live on the wrapper.
+- For screen readers the camera has a label saying how to hold the phone and that it scans by itself.
 - `hasScannedRef` latches after the first successful read, because `onBarcodeScanned` keeps firing for as long as the code stays in frame; the parent's `active` prop resets it.
 - If scanning ever appears broken again, suspect the **generated** QR before the camera — see the "QR rendering requirements" section in `ManageKeys.md`. A silent failure with a live preview and no logs is the signature of an undecodable code, not a broken scanner.
 

@@ -42,14 +42,21 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Image Upload**: Uploads images to Supabase storage and sends as message
 
 ### File Handling
-- **File Display**: Shows the decrypted file name as a link
+- **File Display**: Shows the decrypted file name; tap it to open
 - **File Upload**: Uploads files to Supabase storage and sends as message
-- **Open**: Decrypts the file to a private temp file. Android offers **Save to device** or **Share**; iOS opens the share sheet
+- **Open**: Decrypts the file to a private temp file. Android offers **Save to device** or **Share** (Back closes that dialog); iOS opens the share sheet. Unencrypted files from before attachment encryption open their link
 
 ### Message Actions
 - **Emoji reactions**: Long-press a message to add or update a reaction. Tapping anywhere outside the panel closes it.
-- **Edit and delete**: Long-press **your own** message to edit (text only) or delete it. The buttons are hidden on other people's messages.
-- **Forward**: Long-press a message to forward text or file/image references.
+- **Edit and delete**: Long-press **your own** message to edit (text only) or delete it ("Delete message?", then **Delete**). The buttons are hidden on other people's messages.
+- **Forward**: Long-press a message to forward text or file/image references. The Forward dialog is a native modal; selected people get a check mark.
+- **Who reacted**: Tap a reaction to see the name.
+
+### Screen Readers
+- Each message is one element: "You: text" or "Name: text". Photos and files also say when they were sent.
+- The long-press menu is also a **Message options** action on the message.
+- "Message sent", "Message edited" and "Message deleted" are announced.
+- A message from someone else is announced while its chat is open and the app is in front. It waits for the signature check, and adds "Couldn't verify who sent this" if that fails.
 
 ## Key Components
 
@@ -192,6 +199,8 @@ Photos go to the `storage-msg` bucket and files to `chat-files`. Both are encryp
 - `@/utility/session/SessionProvider`: Session and conversation-key context
 - `@/components/ZoomImage`: Image zoom component
 - `@/components/MessageAction`: Reaction and action panel
+- `@/components/ForwardMessage`, `RecipientOption`: Forward dialog
+- `@/utility/announce`: Screen reader announcements
 - `@/components/EmojiPicker`: Emoji search and list
 - `@/components/EncryptedAttachment`: Photo and file messages
 

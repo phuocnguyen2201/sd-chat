@@ -33,21 +33,19 @@ A "Security & Backup" row with an **Open** button (testID `security-backup-butto
 ### State Management
 - `avatar`: Current avatar URL
 - `displayName`: Current display name
-- `newPassword`: New password input
-- `confirmPassword`: Password confirmation input
-- `showDisplayNameDialog`: Controls display name edit dialog visibility
-- `showPasswordDialog`: Controls password change dialog visibility
-- `showDeleteDialog`: Controls account deletion confirmation dialog
+- `draftDisplayName`: Name being typed in the dialog
+- `currentPassword`, `newPassword`, `confirmPassword`: Password dialog inputs
+- `activeDialog`: Which dialog is open: `'displayName'`, `'password'`, `'deleteAccount'` or `null`
 - `showActionsheet`: Controls avatar selection actionsheet visibility
 - `loading`: Loading state for async operations
-- `successMessage`: Success notification message
+- `successMessage`: Success line, shown for 3 s and announced to screen readers (`StatusText`)
 
 ### Key Functions
 
 #### `updateProfile()`
 Updates the display name through `profileAPI.updateProfile()` and shows a temporary success message.
 
-#### `updatePassword(password, confirmPassword)`
+#### `updatePassword(currentPassword, newPassword, confirmPassword)`
 Updates user password.
 - Validates password match
 - Calls `authAPI.updatePassword()`
@@ -92,15 +90,14 @@ Opens camera to take new photo.
 - Loading state during save
 
 ### Password Dialog
-- Two input fields (new password and confirmation)
+- Three input fields (current password, new password and confirmation)
 - Secure text entry
 - Validation for password match
 - Update and Cancel buttons
 
 ### Delete Account Dialog
-- Warning message about permanent deletion
-- Confirmation required
-- Destructive action button
+- Titled "Delete account?", with a warning about permanent deletion
+- **Cancel** and a red **Delete** button. Delete then asks the user to confirm it's them
 
 ### Avatar Actionsheet
 - "Take Photo" option (opens camera)
@@ -145,7 +142,8 @@ Opens camera to take new photo.
 - `Heading`, `Text`: Text components
 - `Button`, `ButtonText`: Buttons
 - `Input`, `InputField`: Input fields
-- `Avatar`, `AvatarBadge`, `AvatarFallbackText`, `AvatarImage`: Avatar display
+- `Avatar`, `AvatarFallbackText`, `AvatarImage`: Avatar display
+- `StatusText`: Success message
 - `AlertDialog`: Modal dialogs
 - `Actionsheet`: Bottom sheet for avatar selection
 - `Spinner`: Loading indicator

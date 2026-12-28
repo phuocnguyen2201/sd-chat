@@ -10,6 +10,8 @@ utility/
 ├── connection.ts                    # Supabase client configuration
 ├── handleStorage.ts                 # File and image storage operations
 ├── messages.ts                      # API functions for all database operations
+├── announce.ts                      # Says a message through VoiceOver / TalkBack
+├── overlayAccessibility.ts          # Hides the screen behind dialogs from screen readers, moves focus
 ├── emojiSearch.ts                   # Emoji search over constants/emojis.json (generated from emojibase-data 18, MIT)
 ├── push-notification/
 │   ├── push-Notification.ts         # Push notification registration and management
@@ -28,6 +30,7 @@ utility/
 │   ├── PeerKeyPins.ts               # Trust-on-first-use pins for peers' identity, signing and PQ keys
 │   ├── PqKeys.ts                    # ML-KEM-1024 / ML-DSA-87 derivation, sizes, hybrid combiner
 │   ├── MessageSigning.ts            # Per-sender Ed25519 message signatures (security #8c)
+│   ├── chatPreview.ts               # Decrypted last message for the chat list
 │   ├── SenderSigningKeys.ts         # Publishes this user's signing key, looks up and pins senders' keys
 │   └── VaultBackup.ts               # Passphrase-sealed identity-key backup and recovery (the vault)
 ├── localstorage/
@@ -86,7 +89,7 @@ User profile operations:
 Conversation management:
 - `getOrCreateDM()`: Get or create direct message conversation
 - `verifyDMConversation()`: Check if DM exists between two users
-- `getConversations()`: Get all conversations with participants and last message
+- `getConversations()`: Get all conversations with participants and the last message, including what is needed to decrypt it and check its Ed25519 signature (not `pq_signature`, about 6 KB)
 - `createGroupConversation()`: Create group conversation with multiple participants
 - `storeConversationKey()`: Store encrypted conversation key
 - `getWrappedKeyRecipient()`: Get wrapped key for recipient
@@ -355,6 +358,13 @@ This is also what brings conversations back after a vault recovery, since the va
 
 PQ keys are 2-3.5 KB, over SecureStore's 2048-byte value limit, so `PeerKeyPins.checkPeerPqKey` / `getPeerPqPin` keep only a SHA-256 of the key and the time it was first seen. Trusting a changed X25519 key clears the KEM pin, and trusting a changed Ed25519 key clears the ML-DSA pin, since each PQ key is derived from the same identity secret.
 
+### `securedMessage/chatPreview.ts`
+**Purpose**: The line under each chat in the list.
+- `lastMessagePreview(userId, room)`: the last message's text, "Photo", "File" or "No messages yet", with "You: " before your own.
+- `useChatPreviews(userId, rooms)`: the previews by conversation id. Each message is decrypted once, until it is edited.
+
+Same rules as notification previews: only keys already on this phone, no network, no prompts, and Ed25519 only (the chat screen checks both signatures). A missing key, or a sender that doesn't verify, gives "Open the chat to read this message". The text stays in memory; the saved chat list keeps the ciphertext.
+
 ### `push-notification/MessageNotification.ts`
 **Purpose**: Show Android message notifications with the decrypted text, without any network call.
 - `senderVerifies(userId, push)`: checks the push's signature against the pinned key (your own key for your own messages). For a sender never seen before, it pins the `signing_public_key` the push carries. A changed key is never trusted here. If the check fails, the notification says "New message". The ML-DSA signature can't fit a 4 KB push, so previews are checked with Ed25519 only (`shortcut:` comment in the code); the chat screen checks both.
@@ -396,6 +406,16 @@ PQ keys are 2-3.5 KB, over SecureStore's 2048-byte value limit, so `PeerKeyPins.
 - Also gets each chat's conversation key and pins its senders' keys, so the chat can be read offline.
 - Never prompts. A chat whose key is missing or changed is skipped, and the normal warning shows when it's opened.
 - Skips chats that are already up to date, and stops at the first failed fetch.
+
+### `announce.ts`
+**Export**: `announce(message)`. Says something through VoiceOver or TalkBack, after what is being read. For text that shows on screen, use `components/StatusText` instead: it announces on iOS and is a live region on Android.
+
+### `overlayAccessibility.ts`
+**Purpose**: gluestack draws dialogs in the same window as the app, so a screen reader could walk into the screen behind them.
+- `useHidesScreenBehind(isOpen)`: used by `AlertDialog` and `Actionsheet`. While one is open, `GluestackUIProvider` hides the app from screen readers.
+- `useFocusOnMount()`: a ref for the view a screen reader should move to when it appears.
+
+gluestack's `useRNModal` isn't used: iOS can't show a second native modal while the first is closing, and "Delete account" goes from a dialog straight to the PIN prompt.
 
 ### `session/SessionProvider.tsx`
 **Purpose**: React context for session, profile, theme, and conversation-key state. (Note: this section previously documented an older `UserContext.tsx`/`useUser()` API that no longer exists in the codebase; corrected here in passing, not otherwise audited today.)

@@ -15,7 +15,7 @@ Opened from Settings (the "Security & Backup" row, **Open** button, testID `secu
 
 ## State
 - `hasAppPin`: from `AppPin.hasPin(user.id)` on mount and after `managePin()`; shown as Set / Not set.
-- `successMessage`: the green banner after a PIN change.
+- `successMessage`: the green banner after a PIN change, announced to screen readers (`StatusText`).
 
 ## Tests
 Maestro `subflows/open-manage-keys.yaml` goes Settings → `security-backup-button` → Manage Keys.

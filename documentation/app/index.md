@@ -13,6 +13,7 @@ The Login screen provides sign-in and registration functionality. After a succes
 - **Login**: Sign in with email and password
 - **Registration**: Create new account with email, password, and automatic key pair generation
 - **Password Visibility**: Toggle to show/hide password
+- **Saved Accounts**: When accounts are saved on this phone, their cards show first (`RememberedAccountsPanel`). Tap a card to sign in; the ⋮ button beside it removes the account from the phone
 - **Form Validation**: Basic email and password validation
 
 ### User Flow
@@ -82,7 +83,8 @@ Generates a new encryption key pair for the user.
 - **Password Input**: Secure text input with visibility toggle
 - **Login Button**: Primary action button
 - **Register Button**: Secondary action button
-- **Alert Dialog**: Shows success/error messages
+- **Alert Dialog**: Shows success/error messages, and announces them to screen readers
+- The screen scrolls when large text makes the form taller than the screen
 
 ### Password Visibility Toggle
 - Eye icon to show password

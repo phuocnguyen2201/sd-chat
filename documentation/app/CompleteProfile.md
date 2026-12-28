@@ -82,8 +82,9 @@ Handles camera photo capture.
 - **Form Control**: Container with border and padding
 - **Heading**: "Complete the profile" title
 - **Input Field**: Display name text input
-- **Avatar Section**: Avatar display with edit button
+- **Avatar Section**: The avatar itself is the button ("Change profile photo" for screen readers)
 - **Action Buttons**: Save and Back to Home buttons
+- The form scrolls when large text makes it taller than the screen
 
 ### Avatar Actionsheet
 - **Take Photo**: Opens camera
@@ -114,12 +115,12 @@ Handles camera photo capture.
 - `@supabase/supabase-js`: Supabase client
 
 ## UI Components Used
-- `Box`, `VStack`: Layout components
+- `Box`, `VStack`, `ScrollView`: Layout components
 - `FormControl`: Form container
 - `Heading`, `Text`: Text components
 - `Input`, `InputField`: Display name input
 - `Button`, `ButtonText`: Action buttons
-- `Avatar`, `AvatarBadge`, `AvatarFallbackText`, `AvatarImage`: Avatar display
+- `Avatar`, `AvatarFallbackText`, `AvatarImage`: Avatar display
 - `Actionsheet`: Avatar selection bottom sheet
 - `Spinner`: Loading indicator
 - `Pressable`: Touchable avatar button

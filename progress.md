@@ -5,13 +5,14 @@
 - New: `utility/announce.ts`, `components/StatusText.tsx`, `components/RecipientOption.tsx`, `utility/overlayAccessibility.ts` (hides the screen behind dialogs), `utility/securedMessage/chatPreview.ts` (decrypted chat list previews and the last message's time).
 - Also fixed on the way: login and Complete Profile could not scroll with the largest text; opening one reaction opened all of them on that message; chat search matched ciphertext.
 - `getConversations` also selects `nonce`, `wrapped_key`, `key_nonce` and `signature`.
-- Checked: Jest 279/279, no new type errors, both platforms live by navigation only (nothing sent, saved or deleted). Not checked with a real screen reader. Edited Maestro flows not run. Not committed.
+- Checked: Jest 279/279, no new type errors, both platforms live by navigation only (nothing sent, saved or deleted). Not checked with a real screen reader. Edited Maestro flows not run. Committed in b356b89.
+- `documentation/`: screens, utility, testing and performance pages updated to match. Also corrected older drift in the Settings and Enter Pairing Code pages.
 
 ## 2026-12-28: accessibility audit (VoiceOver + TalkBack) and critical fixes
 - Report: `documentation/accessibility/accessibility-audit.md` (3 critical, 10 high, 8 medium, 8 low, with fixes and a device test).
 - Fixed: Chats and each message were one element on iOS (`Chat.tsx`, `[room_id].tsx`: the outer `Pressable` is no longer accessible); messages got names and a "Message options" action (`EncryptedAttachment.tsx`, `MessageAction.tsx` too); every field was called "Input Field" and swallowed by its wrapper, and show/hide password was hidden (`components/ui/input/index.tsx`).
 - Maestro flows that matched "Input Field" updated. New `components/__tests__/inputAccessibility.test.tsx`.
-- Checked: accessibility tree on the iOS simulator and Android emulator, `search-bar.yaml` on iOS, Jest 272/272, no new type errors. Not checked with a real screen reader. Not committed.
+- Checked: accessibility tree on the iOS simulator and Android emulator, `search-bar.yaml` on iOS, Jest 272/272, no new type errors. Not checked with a real screen reader. Committed in b356b89.
 
 ## 2026-12-28: Send button stays visible while the input is active
 - `[room_id].tsx`: tapping the message box (or opening the emojis) now shows a grey, disabled Send button; it turns blue once there is text. Before, nothing was there until you typed. Not checked on a device. Not committed.

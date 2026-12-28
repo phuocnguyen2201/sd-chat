@@ -124,6 +124,8 @@ The 200-message number now stays flat because `FlatList` renders only the newest
 
 **#153 (2026-12-04):** the chat list's search box is its own `SearchBar` component that owns the typed text and passes it on after 150 ms without typing; the filtered users and conversations are a `useMemo` instead of an effect that copied them into state. The typing scenario now waits until the filter has applied (`Peer 3` gone), so the deferred render is counted; the baseline was measured with that same scenario.
 
+**Chat list previews (2026-12-28), not measured yet:** the list now decrypts each chat's last message and checks its signature after the first render, one at a time with a yield in between, then renders once more. The scenarios still pass, but their messages have no nonce, so they don't include that work.
+
 | Scenario | Before | After |
 |---|---|---|
 | Chat list: first render, 50 conversations | 117.5 ms, 4 renders | 121.6 ms, 2.2 renders |
