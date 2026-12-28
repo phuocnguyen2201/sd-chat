@@ -19,8 +19,9 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Empty State**: Shows message when conversation has no messages
 
 ### Message Sending
-- **Input bar**: Photo button, growing text box, then the emoji and file buttons. Both become a Send button while there is text
-- **Emojis**: The emoji button opens a panel of 32 common emojis. It closes when the text box is focused or the message is sent
+- **Input bar**: Photo button, growing text box, then the emoji and file buttons. While the box is focused or has text, those two move to their own row below it, and Send takes their place once there is text
+- **Emojis**: The emoji button opens `EmojiPicker` below that row: a gray search box and 32 common emojis. While its keyboard is open, the emojis become one line that scrolls sideways. Picked emojis are added to the end of the message. It closes with ✕, the emoji button, a tap on the message box, or sending
+- **Emoji search**: `searchEmojis()` looks through names and keywords in `constants/emojis.json` (English only, 40 results at most)
 - **After sending**: The message shows as soon as the server accepts it, without waiting for realtime
 - **When sending fails**: An alert shows and the text stays in the box
 
@@ -46,7 +47,7 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Open**: Decrypts the file to a private temp file. Android offers **Save to device** or **Share**; iOS opens the share sheet
 
 ### Message Actions
-- **Emoji reactions**: Long-press a message to add or update a reaction.
+- **Emoji reactions**: Long-press a message to add or update a reaction. Tapping anywhere outside the panel closes it.
 - **Edit and delete**: Long-press **your own** message to edit (text only) or delete it. The buttons are hidden on other people's messages.
 - **Forward**: Long-press a message to forward text or file/image references.
 
@@ -165,7 +166,8 @@ A second channel (`subscribeToConversationRow`) updates the title when a group i
 ### Input Bar
 - Fixed at the bottom of the screen (`Composer`), rounded, for both themes
 - Left: photo button. Middle: text box that grows with the text
-- Right: emoji and file buttons, replaced by Send while there is text, or a spinner while sending
+- Right: emoji and file buttons, Send while there is text, or a spinner while sending
+- Below, while writing: the emoji and file buttons, then the emoji picker if it's open
 - While editing, a line above it shows "Editing message" with a Cancel button
 
 ## Storage Integration
@@ -190,6 +192,7 @@ Photos go to the `storage-msg` bucket and files to `chat-files`. Both are encryp
 - `@/utility/session/SessionProvider`: Session and conversation-key context
 - `@/components/ZoomImage`: Image zoom component
 - `@/components/MessageAction`: Reaction and action panel
+- `@/components/EmojiPicker`: Emoji search and list
 - `@/components/EncryptedAttachment`: Photo and file messages
 
 ## UI Components Used

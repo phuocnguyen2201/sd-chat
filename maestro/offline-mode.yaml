@@ -1,0 +1,54 @@
+appId: com.phuocng23000.sdchat
+# Never leave the device offline for the next flow, even when this one fails.
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+# Covers: with no internet, a restart opens the chat list (not Login or
+# Complete Profile), a chat shows its saved messages, and a message that can't
+# be sent stays in the input. Back online, that same text can be sent.
+# Android only: iOS has no airplane mode command. Needs a DM with "Android Simulator".
+# New texts every run, so a message left by an earlier run can't match.
+- evalScript: ${output.saved = "Saved for offline " + Date.now()}
+- evalScript: ${output.written = "Written offline " + Date.now()}
+- launchApp
+- extendedWaitUntil:
+    visible: "Chat.*"
+    timeout: 50000
+- tapOn: ".*Android Simulator.*"
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "${output.saved}" }
+
+- setAirplaneMode: enabled
+- launchApp
+- extendedWaitUntil:
+    visible: "Chats"
+    timeout: 50000
+- assertVisible: ".*Android Simulator.*"
+- tapOn: ".*Android Simulator.*"
+- assertVisible: ${output.saved}
+- assertNotVisible: ".*Couldn't verify who sent this.*"
+
+# Can't be sent: the text is kept.
+- tapOn: { id: "message-input" }
+- inputText: ${output.written}
+- tapOn: { id: "send-button" }
+- extendedWaitUntil:
+    visible: "Failed to send message"
+    timeout: 45000
+- tapOn: "OK"
+- assertVisible: { id: "message-input", text: "${output.written}" }
+
+# Back online, without restarting the app. The connection takes a few seconds.
+- setAirplaneMode: disabled
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: { text: "OK", optional: true }
+      - tapOn: { id: "send-button" }
+      - extendedWaitUntil:
+          notVisible: { id: "message-input", text: "${output.written}" }
+          timeout: 15000
+- extendedWaitUntil:
+    visible: ${output.written}
+    timeout: 10000

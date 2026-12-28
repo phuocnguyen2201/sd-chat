@@ -49,6 +49,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { MessageAction } from '@/components/MessageAction';
 import ForwardMessage from '@/components/ForwardMessage';
+import { EmojiPicker } from '@/components/EmojiPicker';
 import { Files, Message } from '@/utility/types/supabse';
 
 /**
@@ -986,7 +987,13 @@ export default function ChatScreen() {
 
   return (
     <KeyboardSpace>
-      <Box className="relative flex-1" style={{ backgroundColor: isDarkMode === 'dark' ? '#000' : '#F4F6FB' }}>
+      <Box
+        className="relative flex-1"
+        style={{ backgroundColor: isDarkMode === 'dark' ? '#000' : '#F4F6FB' }}
+        // A tap that no message or button takes closes the reaction panel.
+        onStartShouldSetResponder={() => showReaction}
+        onResponderRelease={closeMessageActions}
+      >
         {messages.length === 0 ? (
           <Box className="flex-1 items-center mt-12">
             <Text className="text-gray-400 text-center">
@@ -1002,6 +1009,10 @@ export default function ChatScreen() {
             // Inverted, so flex-end is the top: a short chat starts under the header.
             contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16, paddingVertical: 12 }}
             keyboardShouldPersistTaps="handled"
+            // With the keyboard open the list takes these taps itself. Android closes it on long press; iOS may not.
+            onResponderRelease={() => {
+              if (showReaction && Keyboard.isVisible()) closeMessageActions();
+            }}
             renderItem={({ item: m, index }) => {
               const isCurrentUser = m.sender_id === userId;
               // Check if the previous message is from the same sender
@@ -1191,16 +1202,18 @@ export default function ChatScreen() {
           messagePreview = {getMessagePreview()}
         /> 
         {/* Input Bar */}
-        <Composer
-          editing={editing}
-          onCancelEdit={cancelEditing}
-          onSend={handleSend}
-          onPickImage={pickImage}
-          onPickFile={pickFile}
-          loading={loading}
-          hasKey={!!conversationKey}
-          isDarkMode={isDarkMode === 'dark'}
-        />
+        <View onTouchStart={showReaction ? closeMessageActions : undefined}>
+          <Composer
+            editing={editing}
+            onCancelEdit={cancelEditing}
+            onSend={handleSend}
+            onPickImage={pickImage}
+            onPickFile={pickFile}
+            loading={loading}
+            hasKey={!!conversationKey}
+            isDarkMode={isDarkMode === 'dark'}
+          />
+        </View>
       </Box>
     </KeyboardSpace>
   );
@@ -1262,6 +1275,7 @@ function Composer({
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [showEmojis, setShowEmojis] = useState(false);
+  const [focused, setFocused] = useState(false);
   // Starting an edit loads that message's text; ending one clears the draft.
   useEffect(() => {
     setText(editing?.text ?? '');
@@ -1270,6 +1284,38 @@ function Composer({
   const hasText = !!text.trim();
   const canSend = hasText && !loading && hasKey;
   const iconColor = isDarkMode ? '#f5f5f5' : '#262626';
+
+  // While writing, the emoji and file buttons sit in their own row below the box.
+  const showTools = focused || hasText || showEmojis;
+  const toolButtons = (
+    <>
+      <Pressable
+        testID={automationLocatorsDataState.chatScreen.emojiButton}
+        accessibilityRole="button"
+        accessibilityLabel="Emojis"
+        accessibilityState={{ expanded: showEmojis }}
+        hitSlop={{ top: 6, bottom: 6 }}
+        onPress={() => {
+          Keyboard.dismiss();
+          setShowEmojis(!showEmojis);
+        }}
+        style={composerStyles.button}
+      >
+        <Icon as={SmileIcon} size="md" style={{ color: showEmojis ? '#3b82f6' : iconColor }} />
+      </Pressable>
+      <Pressable
+        testID={automationLocatorsDataState.chatScreen.filesPickerButton}
+        accessibilityRole="button"
+        accessibilityLabel="Send a file"
+        hitSlop={{ top: 6, bottom: 6, right: 6 }}
+        onPress={onPickFile}
+        disabled={loading}
+        style={composerStyles.button}
+      >
+        <Icon as={PaperclipIcon} size="md" style={{ color: iconColor }} />
+      </Pressable>
+    </>
+  );
 
   return (
     <Box className="px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
@@ -1300,7 +1346,11 @@ function Composer({
           style={[composerStyles.input, { color: iconColor }]}
           value={text}
           onChangeText={setText}
-          onFocus={() => setShowEmojis(false)}
+          onFocus={() => {
+            setFocused(true);
+            setShowEmojis(false);
+          }}
+          onBlur={() => setFocused(false)}
           placeholder="Message..."
           placeholderTextColor={isDarkMode ? '#a8a8a8' : '#737373'}
           multiline
@@ -1325,64 +1375,23 @@ function Composer({
           >
             <Icon as={SendIcon} size="md" style={{ color: '#fff' }} />
           </Pressable>
-        ) : (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Emojis"
-              accessibilityState={{ expanded: showEmojis }}
-              hitSlop={{ top: 6, bottom: 6 }}
-              onPress={() => {
-                Keyboard.dismiss();
-                setShowEmojis(!showEmojis);
-              }}
-              style={composerStyles.button}
-            >
-              <Icon as={SmileIcon} size="md" style={{ color: iconColor }} />
-            </Pressable>
-            <Pressable
-              testID={automationLocatorsDataState.chatScreen.filesPickerButton}
-              accessibilityRole="button"
-              accessibilityLabel="Send a file"
-              hitSlop={{ top: 6, bottom: 6, right: 6 }}
-              onPress={onPickFile}
-              style={composerStyles.button}
-            >
-              <Icon as={PaperclipIcon} size="md" style={{ color: iconColor }} />
-            </Pressable>
-          </>
+        ) : showTools ? null : (
+          toolButtons
         )}
       </HStack>
+      {showTools && <HStack className="pt-1">{toolButtons}</HStack>}
       {showEmojis && (
-        <View style={composerStyles.emojis}>
-          {EMOJIS.map((emoji) => (
-            <Pressable
-              key={emoji}
-              accessibilityRole="button"
-              accessibilityLabel={emoji}
-              onPress={() => setText((t) => t + emoji)}
-              style={composerStyles.emoji}
-            >
-              <Text style={{ fontSize: 26, lineHeight: 34 }}>{emoji}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <EmojiPicker
+          isDarkMode={isDarkMode}
+          onPick={(emoji) => setText((t) => t + emoji)}
+          onClose={() => setShowEmojis(false)}
+        />
       )}
     </Box>
   );
 }
 
-// shortcut: fixed set of common emojis, use a picker library if people want search or the full list.
-const EMOJIS = [
-  '😀', '😂', '🤣', '😊', '😍', '😘', '😎', '🤔',
-  '😢', '😭', '😡', '😱', '😴', '🥳', '🥺', '🙄',
-  '👍', '👎', '👏', '🙏', '💪', '👋', '👌', '🤝',
-  '❤️', '💔', '🔥', '🎉', '✨', '💯', '✅', '👀',
-];
-
 const composerStyles = StyleSheet.create({
-  emojis: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 8 },
-  emoji: { width: '12.5%', height: 48, alignItems: 'center', justifyContent: 'center' },
   pill: {
     alignItems: 'flex-end',
     padding: 4,

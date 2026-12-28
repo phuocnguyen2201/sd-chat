@@ -10,6 +10,7 @@ utility/
 ├── connection.ts                    # Supabase client configuration
 ├── handleStorage.ts                 # File and image storage operations
 ├── messages.ts                      # API functions for all database operations
+├── emojiSearch.ts                   # Emoji search over constants/emojis.json (generated from emojibase-data 18, MIT)
 ├── push-notification/
 │   ├── push-Notification.ts         # Push notification registration and management
 │   └── MessageNotification.ts       # Android data-only pushes: decrypt, check the sender signature, show

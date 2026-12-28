@@ -1,5 +1,14 @@
 # Progress Log
 
+## 2026-12-28: emoji search and a test for the reaction panel
+- Input bar: while writing, the emoji and file buttons move to a row below the message box, so they stay reachable once there is text.
+- `components/EmojiPicker.tsx`: search box above the emojis; one line of results while its keyboard is open, a grid otherwise. `utility/emojiSearch.ts` searches 1,805 emojis in `constants/emojis.json` (97 KB, generated; no new package).
+- Maestro `close-reaction-panel.yaml`, added to `run-maestro.sh`. It fails without the fix. Unit test `emojiSearch.test.ts`.
+- Jest 266/266, room render counts unchanged (4 / 14). Checked on device B in light and dark mode; not on iOS. Not committed.
+
+## 2026-12-28: reaction panel closes on any tap outside it
+- `[room_id].tsx`: empty space in the list and the input bar now close it too; before, only message rows did. Scrolling a long chat keeps it open. Checked on device B; not on iOS. Not committed.
+
 ## 2026-12-28: instant chats and read-only offline mode
 - `utility/localstorage/snapshot.ts`: new `cache` table with `readCache` / `writeCache`, one database per account. Messages are saved as Supabase sends them (still encrypted). The old `snapshots` table is now only the list of chat ids.
 - Chat screen: starts with the last 25 saved messages, then swaps in the server copy; edits, deletes and reactions are saved too. A sent message shows as soon as the server accepts it.

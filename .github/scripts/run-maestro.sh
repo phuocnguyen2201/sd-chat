@@ -48,6 +48,7 @@ trap 'kill "$LOGCAT_PID" 2>/dev/null' EXIT
 FLOWS=(
   maestro/send-messages.yaml
   maestro/send-reaction.yaml
+  maestro/close-reaction-panel.yaml
   maestro/edit-message.yaml
   maestro/forward-message.yaml
   maestro/forward-cancel-then-send.yaml

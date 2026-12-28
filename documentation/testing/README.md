@@ -122,6 +122,9 @@ Tests `senderVerifies`, which runs before a notification shows any text:
 - unsigned messages pass while no cutoff is set;
 - a tampered message is refused.
 
+### `utility/__tests__/emojiSearch.test.ts`: emoji search
+Name matches come before keyword matches, words match from their start in any order, and the number of results is limited.
+
 ### `session/__tests__/OfflineStart.test.tsx`: opening the app without internet
 - The app opens with the saved account straight away, without waiting for the session check.
 - Offline it stays open, with a valid or an expired login, and the account is still saved for the next launch.
@@ -153,7 +156,7 @@ Each run:
 
 The chat flows need two seeded users in the database, **"Android Simulator"** and **"Testing"**. `search-bar` finds the first and checks that the second disappears.
 
-**Run in CI, in this order:** `send-messages`, `send-reaction`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`, `offline-mode`.
+**Run in CI, in this order:** `send-messages`, `send-reaction`, `close-reaction-panel`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`, `offline-mode`.
 
 **`offline-mode`** turns on airplane mode, restarts the app, and checks that the chat list and a saved message show, and that a message that can't be sent stays in the input. Back online, it sends that same text. It runs last and always turns airplane mode off, even when it fails. Android only: Maestro can't set airplane mode on iOS. It passes on an emulator with a dev build but hasn't run in CI yet.
 

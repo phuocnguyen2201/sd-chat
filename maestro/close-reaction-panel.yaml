@@ -1,0 +1,29 @@
+appId: com.phuocng23000.sdchat
+---
+# Covers: the reaction panel closes on a tap outside it, not only on a message.
+# Needs a DM with "Android Simulator". Sends one new message every run.
+- evalScript: ${output.text = "Close the panel " + Date.now()}
+- launchApp
+- extendedWaitUntil:
+    visible: "Chat.*"
+    timeout: 50000
+- tapOn: ".*Android Simulator.*"
+- runFlow:
+    file: subflows/send-message.yaml
+    env: { TEXT: "${output.text}" }
+
+# The left edge is outside every message, however long the chat is.
+- longPressOn: ${output.text}
+- assertVisible: { id: "forward-message-button" }
+- tapOn: { point: "1%,45%" }
+- extendedWaitUntil:
+    notVisible: { id: "forward-message-button" }
+    timeout: 5000
+
+# The message box.
+- longPressOn: ${output.text}
+- assertVisible: { id: "forward-message-button" }
+- tapOn: { id: "message-input" }
+- extendedWaitUntil:
+    notVisible: { id: "forward-message-button" }
+    timeout: 5000
