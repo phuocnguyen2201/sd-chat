@@ -1,19 +1,21 @@
-import { useEffect, useState, useRef, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useRef, useMemo, type ReactNode } from 'react';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
 import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { HStack } from '@/components/ui/hstack';
 import { supabase } from '@/utility/connection';
-import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
+import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard, StyleSheet, TextInput, ActivityIndicator, AccessibilityInfo, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { storageAPIs, utilityFunction, filesAPI } from '@/utility/handleStorage';
 import ZoomImage from '@/components/ZoomImage';
 import EncryptedAttachment from '@/components/EncryptedAttachment';
 import ForwardIcon from 'lucide-react-native/dist/esm/icons/forward';
-import MoveRightIcon from 'lucide-react-native/dist/esm/icons/move-right';
+import ChevronRightIcon from 'lucide-react-native/dist/esm/icons/chevron-right';
 import ImageIcon from 'lucide-react-native/dist/esm/icons/image';
+import ChevronLeftIcon from 'lucide-react-native/dist/esm/icons/chevron-left';
 import PaperclipIcon from 'lucide-react-native/dist/esm/icons/paperclip';
 import SmileIcon from 'lucide-react-native/dist/esm/icons/smile';
 import SendIcon from 'lucide-react-native/dist/esm/icons/send-horizontal';
@@ -52,6 +54,11 @@ import ForwardMessage from '@/components/ForwardMessage';
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { Files, Message } from '@/utility/types/supabse';
 import { announce } from '@/utility/announce';
+import { useScreenReaderOn } from '@/utility/overlayAccessibility';
+
+// Fully visible, or filling a tenth of the list: not the sliver of a message
+// that is scrolled off, but still one that is taller than the screen.
+const ON_SCREEN = { viewAreaCoveragePercentThreshold: 10 };
 
 /**
  * Chat Room Screen
@@ -103,6 +110,33 @@ export default function ChatScreen() {
   // Newest first, for the inverted list.
   const listData = useMemo(() => [...messages].reverse(), [messages]);
 
+  // Screen readers follow the order of the native views, which an inverted list
+  // has newest first. With one on, the list is a normal one, oldest first.
+  const screenReaderOn = useScreenReaderOn();
+  const listRef = useRef<FlatList<Message>>(null);
+  // Messages on screen: the only ones a screen reader is given. Null until known.
+  const [visibleIds, setVisibleIds] = useState<Set<string> | null>(null);
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<Message>[] }) => {
+    setVisibleIds(new Set(viewableItems.map(({ key }) => key)));
+  }, []);
+  // A normal list doesn't stay on the newest message by itself.
+  const scroll = useRef({ y: 0, atEnd: true });
+  const stayAtEnd = () => {
+    if (!scroll.current.atEnd || showReaction) return;
+    // A frame later: Android still has the old size when these events arrive.
+    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: false }));
+  };
+  const onReaderScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { y } = e.contentOffset;
+    // The same offset means the content or keyboard changed size, not a scroll.
+    if (y === scroll.current.y) return;
+    scroll.current = { y, atEnd: y + e.layoutMeasurement.height >= e.contentSize.height - 40 };
+  };
+  useEffect(() => {
+    scroll.current = { y: 0, atEnd: true };
+    setVisibleIds(null);
+  }, [screenReaderOn, conversation_id]);
+
   const [showReaction, setShowReaction] = useState(false);
 
   // Message whose action menu (react / edit / forward / delete) is open.
@@ -142,6 +176,7 @@ export default function ChatScreen() {
   const toAnnounce = useRef(new Set<string>());
   const navigation = useNavigation();
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
 
   // Close the action menu and drop the selected message.
   const closeMessageActions = () => {
@@ -255,40 +290,36 @@ export default function ChatScreen() {
     }
     return text;
   }
-  const headerOptions = () => {
-    if (displayName) {
-        navigation.setOptions({ headerTitle: displayName });
-        // set button to edit chat room
-        navigation.setOptions({
-          headerRight: () => (
-            <Pressable
-              testID={automationLocatorsDataState.chatScreen.editChatRoomButton}
-              accessibilityRole="button"
-              accessibilityLabel="Edit chat"
-              hitSlop={6}
-              style={{ minWidth: 44, minHeight: 36 }}
-              onPress={() => {
-                router.push({
-                      pathname: '/tabs/msg/ChatRoomEditing',
-                      params: {
-                        conversation_id: conversation_id,
-                        displayName: displayName,
-                      },
-                    });
-              
-              }}
-              className="px-3 py-1 items-center justify-center bg-blue-600 rounded-lg"
-            >
-              <Icon as={MoveRightIcon} size="md" className="text-white" />
-            </Pressable>
-          ),
-        }); 
-      }
-    }
-  // Set navigation header
+  // The name is the way to the chat's photos, files and settings.
   useEffect(() => {
-    headerOptions();
-  }, [navigation, displayName]);
+    if (!displayName) return;
+    const color = isDarkMode === 'dark' ? '#f5f5f5' : '#171717';
+    navigation.setOptions({
+      headerTitle: () => (
+        <Pressable
+          testID={automationLocatorsDataState.chatScreen.editChatRoomButton}
+          accessibilityRole="button"
+          accessibilityLabel={displayName}
+          accessibilityHint="Opens photos, files and chat settings"
+          onPress={() =>
+            router.push({
+              pathname: '/tabs/msg/ChatRoomEditing',
+              params: { conversation_id, displayName },
+            })
+          }
+          // Leaves room for the back button on both sides, as iOS centres the title.
+          style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, maxWidth: windowWidth - 144 }}
+        >
+          <Text numberOfLines={1} className="text-lg font-semibold" style={{ color, flexShrink: 1 }}>
+            {displayName}
+          </Text>
+          <Icon as={ChevronRightIcon} size="sm" style={{ color, marginLeft: 4 }} />
+        </Pressable>
+      ),
+    });
+    // router is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigation, displayName, conversation_id, isDarkMode, windowWidth]);
 
   // Load messages
   useEffect(() => {
@@ -1061,12 +1092,24 @@ export default function ChatScreen() {
           </Box>
         ) : (
           <FlatList
-            data={listData}
-            inverted
+            // Switching between the two needs a new list.
+            key={screenReaderOn ? `reader-${conversation_id}` : 'inverted'}
+            ref={listRef}
+            data={screenReaderOn ? messages : listData}
+            inverted={!screenReaderOn}
+            {...(screenReaderOn && {
+              // All of them, or the end isn't known yet when it scrolls there.
+              initialNumToRender: messages.length,
+              onContentSizeChange: stayAtEnd,
+              onLayout: stayAtEnd,
+              onScroll: onReaderScroll,
+              onViewableItemsChanged,
+              viewabilityConfig: ON_SCREEN,
+            })}
             keyExtractor={(m, index) => m.id ?? String(index)}
             style={{ flex: 1 }}
-            // Inverted, so flex-end is the top: a short chat starts under the header.
-            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16, paddingVertical: 12 }}
+            // When inverted, flex-end is the top: a short chat starts under the header.
+            contentContainerStyle={{ flexGrow: 1, justifyContent: screenReaderOn ? 'flex-start' : 'flex-end', paddingHorizontal: 16, paddingVertical: 12 }}
             keyboardShouldPersistTaps="handled"
             // With the keyboard open the list takes these taps itself. Android closes it on long press; iOS may not.
             onResponderRelease={() => {
@@ -1075,8 +1118,10 @@ export default function ChatScreen() {
             renderItem={({ item: m, index }) => {
               const isCurrentUser = m.sender_id === userId;
               // Check if the previous message is from the same sender
-              // The list is newest first, so the earlier message is the next item.
-              const previousMessage = listData[index + 1] ?? null;
+              // Newest first, so the earlier message is the next item.
+              const previousMessage = (screenReaderOn ? messages[index - 1] : listData[index + 1]) ?? null;
+              const isOffScreen =
+                screenReaderOn && !!visibleIds && !visibleIds.has(m.id ?? String(index)) && activeMessage !== m.id;
               const isSameSenderAsPrevious = previousMessage?.sender_id === m.sender_id;
               // Only show username if it's not the current user and sender is different from previous message
               const shouldShowUsername = !isCurrentUser && !isSameSenderAsPrevious;
@@ -1093,7 +1138,8 @@ export default function ChatScreen() {
                   // A touch target only. As an accessibility element it would
                   // hide the attachment, reactions and menu inside it.
                   accessible={false}
-                  importantForAccessibility="no"
+                  accessibilityElementsHidden={isOffScreen}
+                  importantForAccessibility={isOffScreen ? 'no-hide-descendants' : 'no'}
                   onLongPress={() => {
                     setShowReaction(true);
                     setActiveMessage(m.id ?? '');
@@ -1353,7 +1399,16 @@ function Composer({
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [showEmojis, setShowEmojis] = useState(false);
-  const [focused, setFocused] = useState(false);
+  // The media buttons make room for the text while writing, until asked for.
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const photoButton = useRef<View>(null);
+  // "Access media" disappears when pressed, so a screen reader goes to what replaced it.
+  const focusPhotoButton = useRef(false);
+  useEffect(() => {
+    if (!focusPhotoButton.current || !photoButton.current) return;
+    focusPhotoButton.current = false;
+    AccessibilityInfo.sendAccessibilityEvent(photoButton.current, 'focus');
+  }, [mediaOpen]);
   // Starting an edit loads that message's text; ending one clears the draft.
   useEffect(() => {
     setText(editing?.text ?? '');
@@ -1363,37 +1418,9 @@ function Composer({
   const canSend = hasText && !loading && hasKey;
   const iconColor = isDarkMode ? '#f5f5f5' : '#262626';
 
-  // While writing, the emoji and file buttons sit in their own row below the box.
-  const showTools = focused || hasText || showEmojis;
-  const toolButtons = (
-    <>
-      <Pressable
-        testID={automationLocatorsDataState.chatScreen.emojiButton}
-        accessibilityRole="button"
-        accessibilityLabel="Emojis"
-        accessibilityState={{ expanded: showEmojis }}
-        hitSlop={{ top: 6, bottom: 6 }}
-        onPress={() => {
-          Keyboard.dismiss();
-          setShowEmojis(!showEmojis);
-        }}
-        style={[composerStyles.button, composerStyles.tool]}
-      >
-        <Icon as={SmileIcon} size="md" style={{ color: showEmojis ? '#3b82f6' : iconColor }} />
-      </Pressable>
-      <Pressable
-        testID={automationLocatorsDataState.chatScreen.filesPickerButton}
-        accessibilityRole="button"
-        accessibilityLabel="Send a file"
-        hitSlop={{ top: 6, bottom: 6, right: 6 }}
-        onPress={onPickFile}
-        disabled={loading}
-        style={[composerStyles.button, composerStyles.tool]}
-      >
-        <Icon as={PaperclipIcon} size="md" style={{ color: iconColor }} />
-      </Pressable>
-    </>
-  );
+  const showMedia = !hasText || mediaOpen;
+  // The fades already follow the phone's reduced motion setting; the width doesn't.
+  const foldMs = useReducedMotion() ? 0 : FOLD_MS;
 
   return (
     <Box className="px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
@@ -1414,27 +1441,81 @@ function Composer({
       <HStack
         style={[composerStyles.pill, isDarkMode && composerStyles.pillDark]}
       >
-        <Pressable
-          testID={automationLocatorsDataState.chatScreen.picturePickerButton}
-          accessibilityRole="button"
-          accessibilityLabel="Send a photo"
-          hitSlop={6}
-          onPress={onPickImage}
-          style={[composerStyles.button, composerStyles.blue]}
+        <Animated.View
+          style={[
+            composerStyles.media,
+            { width: showMedia ? MEDIA_WIDTH : FOLDED_WIDTH, transitionProperty: 'width', transitionDuration: foldMs },
+          ]}
         >
-          <Icon as={ImageIcon} size="md" style={{ color: '#fff' }} />
-        </Pressable>
+          {showMedia ? (
+            <Animated.View key="media" entering={FadeIn.duration(FOLD_MS)} exiting={FadeOut.duration(FOLD_MS)} style={composerStyles.mediaRow}>
+              <Pressable
+                ref={photoButton}
+                testID={automationLocatorsDataState.chatScreen.picturePickerButton}
+                accessibilityRole="button"
+                accessibilityLabel="Send a photo"
+                hitSlop={6}
+                onPress={onPickImage}
+                style={[composerStyles.button, composerStyles.blue]}
+              >
+                <Icon as={ImageIcon} size="md" style={{ color: '#fff' }} />
+              </Pressable>
+              <Pressable
+                testID={automationLocatorsDataState.chatScreen.emojiButton}
+                accessibilityRole="button"
+                accessibilityLabel="Emojis"
+                accessibilityState={{ expanded: showEmojis }}
+                hitSlop={{ top: 6, bottom: 6 }}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  // Stays while emojis are picked, which adds text.
+                  setMediaOpen(true);
+                  setShowEmojis(!showEmojis);
+                }}
+                style={[composerStyles.button, composerStyles.tool]}
+              >
+                <Icon as={SmileIcon} size="md" style={{ color: showEmojis ? '#3b82f6' : iconColor }} />
+              </Pressable>
+              <Pressable
+                testID={automationLocatorsDataState.chatScreen.filesPickerButton}
+                accessibilityRole="button"
+                accessibilityLabel="Send a file"
+                hitSlop={{ top: 6, bottom: 6 }}
+                onPress={onPickFile}
+                disabled={loading}
+                style={[composerStyles.button, composerStyles.tool]}
+              >
+                <Icon as={PaperclipIcon} size="md" style={{ color: iconColor }} />
+              </Pressable>
+            </Animated.View>
+          ) : (
+            <Animated.View key="fold" entering={FadeIn.duration(FOLD_MS)} exiting={FadeOut.duration(FOLD_MS)}>
+              <Pressable
+                testID={automationLocatorsDataState.chatScreen.accessMediaButton}
+                accessibilityRole="button"
+                accessibilityLabel="Access media"
+                hitSlop={6}
+                onPress={() => {
+                  setMediaOpen(true);
+                  focusPhotoButton.current = true;
+                }}
+                style={composerStyles.button}
+              >
+                <Icon as={ChevronLeftIcon} size="md" style={{ color: iconColor }} />
+              </Pressable>
+            </Animated.View>
+          )}
+        </Animated.View>
 
         <TextInput
           testID={automationLocatorsDataState.chatScreen.messageInput}
           style={[composerStyles.input, { color: iconColor }]}
           value={text}
-          onChangeText={setText}
-          onFocus={() => {
-            setFocused(true);
-            setShowEmojis(false);
+          onChangeText={(value) => {
+            setText(value);
+            setMediaOpen(false);
           }}
-          onBlur={() => setFocused(false)}
+          onFocus={() => setShowEmojis(false)}
           placeholder="Message..."
           placeholderTextColor={isDarkMode ? '#a8a8a8' : '#737373'}
           multiline
@@ -1444,7 +1525,7 @@ function Composer({
           <Box style={composerStyles.button}>
             <ActivityIndicator size="small" color={iconColor} />
           </Box>
-        ) : showTools ? (
+        ) : (
           <Pressable
             testID={automationLocatorsDataState.chatScreen.sendButton}
             accessibilityRole="button"
@@ -1459,11 +1540,8 @@ function Composer({
           >
             <Icon as={SendIcon} size="md" style={{ color: '#fff' }} />
           </Pressable>
-        ) : (
-          toolButtons
         )}
       </HStack>
-      {showTools && <HStack className="pt-1">{toolButtons}</HStack>}
       {showEmojis && (
         <EmojiPicker
           isDarkMode={isDarkMode}
@@ -1475,7 +1553,15 @@ function Composer({
   );
 }
 
+const FOLD_MS = 200;
+// The buttons' widths, plus the padding of `media` on both sides.
+const MEDIA_WIDTH = 38 + 48 + 48 + 12;
+const FOLDED_WIDTH = 38 + 12;
+
 const composerStyles = StyleSheet.create({
+  // Clips the buttons while it folds. The padding keeps their hitSlop inside, or it is cut off too.
+  media: { overflow: 'hidden', padding: 6, margin: -6 },
+  mediaRow: { flexDirection: 'row' },
   pill: {
     alignItems: 'flex-end',
     padding: 4,

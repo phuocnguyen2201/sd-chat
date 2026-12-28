@@ -82,6 +82,7 @@ jest.mock('@/utility/handleStorage', () => ({
 jest.mock('@/utility/securedMessage/SenderSigningKeys', () => ({
   resolveSenderKeys: async () => new Map(),
 }));
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
 jest.mock('expo-image-picker', () => ({}));
 jest.mock('expo-document-picker', () => ({}));
 jest.mock('@/components/EncryptedAttachment', () => () => null);

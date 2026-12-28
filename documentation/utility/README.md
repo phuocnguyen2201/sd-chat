@@ -11,7 +11,7 @@ utility/
 ├── handleStorage.ts                 # File and image storage operations
 ├── messages.ts                      # API functions for all database operations
 ├── announce.ts                      # Says a message through VoiceOver / TalkBack
-├── overlayAccessibility.ts          # Hides the screen behind dialogs from screen readers, moves focus
+├── overlayAccessibility.ts          # Hides the screen behind dialogs from screen readers, moves focus, tells if one is on
 ├── emojiSearch.ts                   # Emoji search over constants/emojis.json (generated from emojibase-data 18, MIT)
 ├── push-notification/
 │   ├── push-Notification.ts         # Push notification registration and management
@@ -413,6 +413,7 @@ Same rules as notification previews: only keys already on this phone, no network
 ### `overlayAccessibility.ts`
 **Purpose**: gluestack draws dialogs in the same window as the app, so a screen reader could walk into the screen behind them.
 - `useHidesScreenBehind(isOpen)`: used by `AlertDialog` and `Actionsheet`. While one is open, `GluestackUIProvider` hides the app from screen readers.
+- `useScreenReaderOn()`: true while VoiceOver or TalkBack is on. The chat room uses it to pick its list order.
 - `useFocusOnMount()`: a ref for the view a screen reader should move to when it appears.
 
 gluestack's `useRNModal` isn't used: iOS can't show a second native modal while the first is closing, and "Delete account" goes from a dialog straight to the PIN prompt.

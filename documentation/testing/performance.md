@@ -138,6 +138,8 @@ The 200-message number now stays flat because `FlatList` renders only the newest
 | Room: first render, 30 messages | 19.9 ms |
 | Room: first render, 200 messages | 20.2 ms |
 | Room: typing 10 characters, 30 messages | 37.9 ms |
+
+**Folding media buttons and screen reader order (2026-12-29):** render counts didn't change (room 4, 4 and 14).
 | Chat list: first render, 50 conversations | 91.9 ms |
 | Chat list: typing a 6-character search, 50 conversations | 114.5 ms |
 

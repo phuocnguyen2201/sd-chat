@@ -21,7 +21,7 @@ This folder documents the current Expo Router application under `app/`.
 | `/tabs/(tabs)/Chat` | `tabs/(tabs)/Chat.tsx` | Search users, open chats, and create groups |
 | `/tabs/(tabs)/Settings` | `tabs/(tabs)/Settings.tsx` | Profile, account, theme, and security settings |
 | `/tabs/msg/[room_id]` | `tabs/msg/[room_id].tsx` | Encrypted conversation room |
-| `/tabs/msg/ChatRoomEditing` | `tabs/msg/ChatRoomEditing.tsx` | Edit group details and browse shared files |
+| `/tabs/msg/ChatRoomEditing` | `tabs/msg/ChatRoomEditing.tsx` | Chat Info: shared images and files, group details |
 | `/tabs/managekeys/EnableBiometric` | `tabs/managekeys/EnableBiometric.tsx` | Enable or skip biometric setup |
 | `/tabs/managekeys/BiometricAuthentication` | `tabs/managekeys/BiometricAuthentication.tsx` | Authenticate before key management |
 | `/tabs/managekeys/ManageKeys` | `tabs/managekeys/ManageKeys.tsx` | Hub screen; generates the key-sync QR after the pairing code is verified |

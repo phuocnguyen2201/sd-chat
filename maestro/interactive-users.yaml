@@ -29,7 +29,7 @@ appId: com.phuocng23000.sdchat
 - assertVisible: { id: "edit-chat-room-button" }
 - tapOn: { id: "edit-chat-room-button" }
 - extendedWaitUntil:
-    visible: "Edit Chat Room"
+    visible: "Chat Info"
     timeout: 15000
 
 - assertVisible:

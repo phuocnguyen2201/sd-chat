@@ -17,7 +17,7 @@
   "jest": {
     "preset": "jest-expo",
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|expo-.*|@expo(nent)?/.*|@stablelib|@noble|nativewind|react-native-css-interop|@gluestack-ui/.*|@legendapp/.*|lucide-react-native|standard-navigation)/)"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|expo-.*|@expo(nent)?/.*|@stablelib|@noble|nativewind|react-native-css-interop|@gluestack-ui/.*|@legendapp/.*|lucide-react-native|standard-navigation|react-native-reanimated|react-native-worklets)/)"
     ]
   },
   "dependencies": {

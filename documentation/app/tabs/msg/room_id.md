@@ -7,6 +7,9 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 
 ## Features
 
+### Header
+- Tapping the chat's name opens Chat Info (`ChatRoomEditing`), with the chat's images and files. For groups, the name can be changed there
+
 ### Message Display
 - **Message List**: Displays messages in chronological order, newest at the bottom. A short chat starts under the header
 - **Message Bubbles**: 
@@ -19,8 +22,8 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Empty State**: Shows message when conversation has no messages
 
 ### Message Sending
-- **Input bar**: Photo button, growing text box, then the emoji and file buttons. While the box is focused or has text, those two move to their own row below it, and Send takes their place once there is text
-- **Emojis**: The emoji button opens `EmojiPicker` below that row: a gray search box and 32 common emojis. While its keyboard is open, the emojis become one line that scrolls sideways. Picked emojis are added to the end of the message. It closes with ✕, the emoji button, a tap on the message box, or sending
+- **Input bar**: Photo, emoji and file buttons, growing text box, then Send, which is gray until there is text. While typing, the three buttons fold into a `<` button ("Access media") that brings them back
+- **Emojis**: The emoji button opens `EmojiPicker` below the input bar: a gray search box and 32 common emojis. While its keyboard is open, the emojis become one line that scrolls sideways. Picked emojis are added to the end of the message. It closes with ✕, the emoji button, a tap on the message box, or sending
 - **Emoji search**: `searchEmojis()` looks through names and keywords in `constants/emojis.json` (English only, 40 results at most)
 - **After sending**: The message shows as soon as the server accepts it, without waiting for realtime
 - **When sending fails**: An alert shows and the text stays in the box
@@ -53,6 +56,8 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Who reacted**: Tap a reaction to see the name.
 
 ### Screen Readers
+- **Order**: header, the messages on screen from top to bottom, photo, emoji, file, message box, Send. Messages that are not on screen are skipped; scroll to reach them. See [Scrolling](#scrolling).
+- **Access media** moves focus to the photo button.
 - Each message is one element: "You: text" or "Name: text". Photos and files also say when they were sent.
 - The long-press menu is also a **Message options** action on the message.
 - "Message sent", "Message edited" and "Message deleted" are announced.
@@ -69,6 +74,7 @@ The active conversation key is loaded through `SessionProvider` and `Conversatio
 
 ### State Management
 - `messages`: Messages on screen, starting with the saved ones
+- `visibleIds`: Messages on screen, only used while a screen reader is on
 - `syncedConversationId`: The conversation whose messages came from the server. Nothing is saved until then
 - `editing`: The message being edited, with its text
 - `signatureStates`: Result of the sender check for each message
@@ -163,6 +169,10 @@ A second channel (`subscribeToConversationRow`) updates the title when a group i
 
 ### Scrolling
 - The list is an inverted `FlatList`, so it opens on the newest message and stays there without scrolling code
+- Screen readers follow the order of the native views, which an inverted list has newest first. While one is on (`useScreenReaderOn`), the list is a normal one, oldest first:
+  - It scrolls to the end by itself (`stayAtEnd`), unless the user scrolled up or a message menu is open. It does so one frame late, because Android still has the old size when the layout events arrive
+  - Messages count as on screen when fully visible or when they fill a tenth of the list (`ON_SCREEN`). The others are hidden from the screen reader
+  - React Native's `experimental_accessibilityOrder` is not used: it is switched off in the standard builds
 
 ### Message Rendering
 - **Text Messages**: Decrypted and displayed as text
@@ -172,9 +182,11 @@ A second channel (`subscribeToConversationRow`) updates the title when a group i
 
 ### Input Bar
 - Fixed at the bottom of the screen (`Composer`), rounded, for both themes
-- Left: photo button. Middle: text box that grows with the text
-- Right: emoji and file buttons, Send while there is text, or a spinner while sending
-- Below, while writing: the emoji and file buttons, then the emoji picker if it's open
+- Left: photo, emoji and file buttons, or `<` while there is text. Pressing `<` brings them back until the next typed character; picking an emoji doesn't fold them
+- Folding slides and fades for 200 ms (`FOLD_MS`, Reanimated), or is instant with the phone's reduced motion setting
+- Middle: text box that grows with the text
+- Right: Send, disabled until there is text, or a spinner while sending
+- Below: the emoji picker if it's open
 - While editing, a line above it shows "Editing message" with a Cancel button
 
 ## Storage Integration
@@ -201,6 +213,8 @@ Photos go to the `storage-msg` bucket and files to `chat-files`. Both are encryp
 - `@/components/MessageAction`: Reaction and action panel
 - `@/components/ForwardMessage`, `RecipientOption`: Forward dialog
 - `@/utility/announce`: Screen reader announcements
+- `@/utility/overlayAccessibility`: `useScreenReaderOn`
+- `react-native-reanimated`: Folding of the media buttons
 - `@/components/EmojiPicker`: Emoji search and list
 - `@/components/EncryptedAttachment`: Photo and file messages
 

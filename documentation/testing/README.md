@@ -20,7 +20,9 @@ npx jest PeerKeyPins             # one suite, matched by file name
 npm test                         # watch mode
 ```
 
-Jest config is the `"jest"` block in `package.json`. Packages that ship untranspiled code must be listed in `transformIgnorePatterns`. Otherwise the suites fail to load with `SyntaxError: Unexpected token`. That list already includes `react-native-css-interop` and `nativewind`.
+Jest config is the `"jest"` block in `package.json`. Packages that ship untranspiled code must be listed in `transformIgnorePatterns`. Otherwise the suites fail to load with `SyntaxError: Unexpected token`. That list already includes `react-native-css-interop`, `nativewind`, `react-native-reanimated` and `react-native-worklets`.
+
+**Screens that use Reanimated** (the chat room) also need `jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'))`.
 
 **Mocking `react-native`:** don't replace the whole module with `jest.mock('react-native', () => ({ Alert }))`. jest-expo's setup needs the real `Platform` and `Appearance`. Spy on the single API you need instead, for example `jest.spyOn(Alert, 'alert')`.
 
@@ -135,6 +137,11 @@ A field takes its name from `aria-label`, then `accessibilityLabel`, then the pl
 - A recipient is a checkbox with its checked state.
 - "More options" is outside the account card.
 - An open dialog hides the screen behind it, and closing it brings the screen back.
+
+### `components/__tests__/chatRoomReading.test.tsx`: the chat room
+- With a screen reader on, only the messages on screen are read, from the top down. Without one, the list stays inverted.
+- The name in the header opens Chat Info.
+- Photo, emoji and file fold into "Access media" while typing and come back when it is pressed. Picking an emoji doesn't fold them. Send is always there.
 
 ### `utility/__tests__/emojiSearch.test.ts`: emoji search
 Name matches come before keyword matches, words match from their start in any order, and the number of results is limited.

@@ -1,8 +1,8 @@
-# Chat Room Editing Screen
+# Chat Info Screen
 
 **Source:** [`app/tabs/msg/ChatRoomEditing.tsx`](../../../../app/tabs/msg/ChatRoomEditing.tsx)
 
-This stack screen displays conversation details and shared media. It supports editing group presentation details.
+This stack screen, titled "Chat Info", displays conversation details and shared media. It supports editing group presentation details.
 
 ## Behavior
 
@@ -16,7 +16,7 @@ This stack screen displays conversation details and shared media. It supports ed
 
 ## Navigation
 
-The chat room opens this screen from its header action and passes `conversation_id` and `displayName`. Saving a group name returns to the previous screen.
+The chat room opens this screen when the chat's name in its header is tapped, and passes `conversation_id` and `displayName`. Saving a group name returns to the previous screen.
 
 ## Storage
 

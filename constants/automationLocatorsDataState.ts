@@ -60,6 +60,7 @@ export const automationLocatorsDataState = {
         picturePickerButton: 'picture-picker-button',
         filesPickerButton: 'files-picker-button',
         emojiButton: 'emoji-button',
+        accessMediaButton: 'access-media-button',
         emojiSearchInput: 'emoji-search-input',
         closeEmojisButton: 'close-emojis-button',
         panelMessages: 'panel-messages',

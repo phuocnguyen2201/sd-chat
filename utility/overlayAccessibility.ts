@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, type View } from 'react-native';
 
 /*
@@ -34,6 +34,23 @@ export function useHidesScreenBehind(isOpen: boolean): void {
 /** True while any dialog or sheet is open. */
 export function useScreenIsBehindOverlay(): boolean {
   return useSyncExternalStore(subscribe, () => open > 0, () => false);
+}
+
+/** True while VoiceOver or TalkBack is on. */
+export function useScreenReaderOn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
+      if (!cancelled) setOn(enabled);
+    });
+    const listener = AccessibilityInfo.addEventListener('screenReaderChanged', setOn);
+    return () => {
+      cancelled = true;
+      listener.remove();
+    };
+  }, []);
+  return on;
 }
 
 /** Moves a screen reader to the view with this ref when it appears. */

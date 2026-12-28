@@ -1,7 +1,13 @@
 # In Progress / Open Items
 
+## Chat reading order and media buttons (2026-12-28): code done, not committed
+1. Check with VoiceOver on an iPhone: same order, opens on the newest message, stays there when the keyboard opens and when a message arrives.
+2. With TalkBack or VoiceOver: press "Access media" while there is text; focus should land on "Send a photo". Also open Message options on the top message.
+3. On iOS: the header name is centred and opens Chat Info; the folding of the media buttons looks smooth.
+4. Run `interactive-users.yaml` and `rename-group-chat.yaml` (page title changed to "Chat Info").
+
 ## Accessibility (2026-12-28): code done, device test pending, not committed
-1. Run the device test in `documentation/accessibility/accessibility-audit.md` on a real iPhone and Android phone: speech, focus, custom actions, and the reading order of the message list (L7).
+1. Run the device test in `documentation/accessibility/accessibility-audit.md` on a real iPhone and Android phone: speech, focus, and custom actions. The reading order (L7) is fixed, see above.
 2. Decide whether the key QR may last longer than 30 s (M3): longer helps people who can't see the screen, but leaves the code on display longer.
 3. Run the edited Maestro flows (listed in the report). They change real accounts, so use test ones.
 4. Not opened after the change: Manage Keys, Pairing Code, Complete Profile, photo viewer, file messages.
@@ -57,7 +63,7 @@ Not tested: push notifications (need a physical device), QR pairing, key recover
 8. Later: stop writing v1, then drop v1 reading and `legacyKdfSha512` (`TODO(pqc)` in `secured.ts`).
 
 ## Dark mode sweep (2026-11-27): code done, device check pending
-1. In dark mode, check: Chat tab (search bar, borders), Create Group Chat panel (+ button), Forward Message panel (long-press a message → Forward), chat room input and the 🖼️/📎 buttons, Edit Chat Room avatar placeholder, the loading modal, and Manage Keys / Pairing Code / Enter Pairing Code / Crypto Bench card borders. Then switch back to light mode and check nothing changed.
+1. In dark mode, check: Chat tab (search bar, borders), Create Group Chat panel (+ button), Forward Message panel (long-press a message → Forward), chat room input and the 🖼️/📎 buttons, Chat Info avatar placeholder, the loading modal, and Manage Keys / Pairing Code / Enter Pairing Code / Crypto Bench card borders. Then switch back to light mode and check nothing changed.
 2. Run `toggle-darkmode.yaml`.
 
 ## SEC-23 / #180 remote pairing check value (2026-11-26): code + tests done, not applied or deployed
@@ -608,7 +614,7 @@ See progress.md (2026-09-26). To verify on a new APK:
 - Run `maestro/forward-cancel-then-send.yaml` (never run yet).
 
 ## Open: `interactive-users.yaml` probably runs in the wrong room (found 2026-09-26)
-- After `forward-message.yaml` the open chat is the DM with "Testing", but `interactive-users.yaml` expects "Android Simulator" on Edit Chat Room. Decide whether the flow should go back to the "Android Simulator" DM first, or assert "Testing" instead. The suite also needs a second seeded user named exactly "Testing".
+- After `forward-message.yaml` the open chat is the DM with "Testing", but `interactive-users.yaml` expects "Android Simulator" on Chat Info. Decide whether the flow should go back to the "Android Simulator" DM first, or assert "Testing" instead. The suite also needs a second seeded user named exactly "Testing".
 - Update: the flow now switches to the "Android Simulator" DM itself, so this item is fixed in the YAML. Still to do: run it on a device, and confirm that `tapOn` with `childOf: { id: "user-list" }` finds the strip label.
 
 ## Decrypted message text in notifications (2026-09-27) — Android built, not tested on a device

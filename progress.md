@@ -1,5 +1,14 @@
 # Progress Log
 
+## 2026-12-28: chat reading order and grouped media buttons
+- Screen readers now read a chat from the top message on screen down to the newest, then photo, emojis, file, message box. Before, they went from the newest up (L7). While a screen reader is on, `[room_id].tsx` uses a normal list instead of the inverted one, stays at the newest message itself, and hides messages that are not on screen. Without one, the list is unchanged.
+- Input bar: photo, emojis and file are one group on the left. With text in the box they fold into a `<` button ("Access media") that brings them back; typing folds them again. Send is always shown: grey until there is text.
+- The media buttons slide and fade when they fold (200 ms, Reanimated; instant with the phone's reduced motion setting). `package.json`: Jest now compiles react-native-reanimated and react-native-worklets. Render counts unchanged (4 / 4 / 14).
+- Header: the arrow button is gone. Tapping the chat's name opens Chat Info (was "Edit Chat Room"), which lists its images and files. It keeps the test id `edit-chat-room-button`, so the Maestro flows still match; the two that check the page title are updated (not run).
+- `documentation/`: chat room, Chat Info, accessibility audit (L7 fixed), testing, performance and utility pages updated.
+- New: `useScreenReaderOn` in `utility/overlayAccessibility.ts`, test `components/__tests__/chatRoomReading.test.tsx`.
+- Checked on the Android emulator with TalkBack on, swiping through a chat longer than the screen. Not checked on iOS. Not committed.
+
 ## 2026-12-28: the rest of the accessibility audit
 - Every open finding (H2-H10, M1-M8, L1-L8) is fixed in code, except L7 (needs a phone) and the 30 s QR time in M3 (security decision). Details: `documentation/accessibility/accessibility-audit.md`.
 - New: `utility/announce.ts`, `components/StatusText.tsx`, `components/RecipientOption.tsx`, `utility/overlayAccessibility.ts` (hides the screen behind dialogs), `utility/securedMessage/chatPreview.ts` (decrypted chat list previews and the last message's time).

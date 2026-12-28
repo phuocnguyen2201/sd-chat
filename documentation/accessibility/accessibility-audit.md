@@ -6,18 +6,17 @@ Date: 2026-12-28. Standard: WCAG 2.2 AA, plus Apple and Android platform guidanc
 
 Before this audit the app could not be used with VoiceOver: the chat list was a single element, so no chat could be opened. TalkBack users could reach most things, but heard poor or missing names.
 
-All 29 findings now have a fix in code, except two that need something else:
-- **L7** (reading order of the inverted message list) can only be judged on a phone.
+All 29 findings now have a fix in code, except part of one:
 - **M3**: the countdown is spoken and there is another way in, but the key QR still lasts 30 seconds. Making it longer is a security decision.
 
-"Fixed" means the code is changed and, where the table says so, seen in the accessibility tree. Nothing has been heard through a real screen reader yet: see [Device test](#device-test).
+"Fixed" means the code is changed and, where the table says so, seen in the accessibility tree. L7 was also checked by swiping with TalkBack on the Android emulator. Nothing else has been tried with a real screen reader yet, and nothing with VoiceOver: see [Device test](#device-test).
 
 ### How it was checked
-- **live**: accessibility tree of the running app (iPhone 16 Pro Max simulator, iOS 18.2; Android emulator). Screens inspected: Chats, New Group, Settings, Change Password and the photo sheet on both; chat room, Forward, Delete, emojis, Edit Chat Room, login and Security & Backup on iOS after the last changes.
+- **live**: accessibility tree of the running app (iPhone 16 Pro Max simulator, iOS 18.2; Android emulator). Screens inspected: Chats, New Group, Settings, Change Password and the photo sheet on both; chat room, Forward, Delete, emojis, Edit Chat Room (now Chat Info), login and Security & Backup on iOS after the last changes.
 - **code**: app source, React Native 0.85.3, gluestack 3.0.12, NativeWind 4.2.1.
 - **device**: suspected, needs a phone with the screen reader on.
 
-VoiceOver does not run in the iOS simulator, and TalkBack was not turned on in the emulator. On Android, use `uiautomator dump --compressed` to see what TalkBack can reach: Maestro also lists views that are hidden from it.
+VoiceOver does not run in the iOS simulator, and TalkBack was turned on in the emulator only for L7. On Android, use `uiautomator dump --compressed` to see what TalkBack can reach: Maestro also lists views that are hidden from it.
 
 ## Fixed
 
@@ -70,7 +69,7 @@ Tests: `components/__tests__/inputAccessibility.test.tsx`.
 
 | # | Problem | What was done | Checked |
 |---|---|---|---|
-| H2 | Buttons with no name | "Edit chat", "Close", "Close photo" | Seen; photo viewer code |
+| H2 | Buttons with no name | "Close", "Close photo". "Edit chat" was later replaced by the chat's name in the header, a button with a hint | Seen; photo viewer code |
 | H3 | Avatar read as initials | "Change profile photo", "Change group photo", "Change photo" | Seen; Complete Profile code |
 | H4 | Dark Mode switch had no name | "Dark mode" | Seen |
 | H5 | Recipients selected by colour only | `RecipientOption`: checkbox role, checked state, check mark | Seen, test |
@@ -93,6 +92,7 @@ Tests: `components/__tests__/inputAccessibility.test.tsx`.
 | L4 | Page dots | "Page 1 of 2" | Code |
 | L5 | PIN length | Selected state | Code |
 | L6 | Fake "online" dots | Removed | Seen |
+| L7 | A chat was read from the newest message up | A normal list instead of the inverted one while a screen reader is on, and only the messages on screen can be reached. Photo, emoji and file are one group before the message box, with "Access media" while there is text. See [Chat Room](../app/tabs/msg/room_id.md#scrolling) | TalkBack on the emulator, test; VoiceOver needs a phone |
 | L8 | Fixed heights | Minimum heights. Also found: login could not scroll at the largest text size. Login and Complete Profile now do | Seen on login |
 | File dialog | Android Back did not close it | Now cancelable | Code |
 
@@ -117,7 +117,9 @@ About 15 minutes per phone. Turn on VoiceOver (Settings > Accessibility > VoiceO
 |---|---|
 | Log in | "Email", "Password" and "Show password" are announced; the button works |
 | Swipe through Chats | Title, New group chat, Search, each person, each chat, one at a time |
-| Open a chat and swipe through messages | "You: …" or "Name: …" in a sensible order (L7) |
+| Open a chat and swipe through messages | "You: …" or "Name: …", from the top message on screen to the newest, then "Send a photo", "Emojis", "Send a file", the message box and "Send" (L7) |
+| Type something, go back and press **Access media** | Focus lands on "Send a photo" |
+| Press the chat's name in the header | Announced as a button with "Opens photos, files and chat settings"; opens Chat Info |
 | On a message, choose **Message options** (VoiceOver: swipe up or down. TalkBack: open the menu, then Actions) | Menu opens and focus lands on "React with 👍" |
 | React, then edit, forward and delete a test message | Each button is announced and works |
 | Choose **Close message options** | Menu closes and focus is not lost |

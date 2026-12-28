@@ -7,9 +7,9 @@ appId: com.phuocng23000.sdchat
 # relying on seeded data.
 - runFlow: create-group-chat.yaml
 
-# Header edit button of the room (same target interactive-users.yaml uses)
+# The name in the room header (same target interactive-users.yaml uses)
 - tapOn: { id: "edit-chat-room-button" }
-- assertVisible: "Edit Chat Room"
+- assertVisible: "Chat Info"
 - assertVisible: "Group Name"
 
 # The TextInput sits directly below the "Group Name" label and is
@@ -31,7 +31,7 @@ appId: com.phuocng23000.sdchat
 # handleSave() navigates back to the room, whose header now shows the new name
 # (checked after leaving: the name field on the edit screen matches it too)
 - extendedWaitUntil:
-    notVisible: "Edit Chat Room"
+    notVisible: "Chat Info"
     timeout: 10000
 - extendedWaitUntil:
     visible: "QA Group Chat"
