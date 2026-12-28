@@ -1,5 +1,8 @@
 # Progress Log
 
+## 2026-12-28: Send button stays visible while the input is active
+- `[room_id].tsx`: tapping the message box (or opening the emojis) now shows a grey, disabled Send button; it turns blue once there is text. Before, nothing was there until you typed. Not checked on a device. Not committed.
+
 ## 2026-12-28: emoji search and a test for the reaction panel
 - Input bar: while writing, the emoji and file buttons move to a row below the message box, so they stay reachable once there is text.
 - `components/EmojiPicker.tsx`: search box above the emojis; one line of results while its keyboard is open, a grid otherwise. `utility/emojiSearch.ts` searches 1,805 emojis in `constants/emojis.json` (97 KB, generated; no new package).

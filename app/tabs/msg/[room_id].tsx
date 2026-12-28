@@ -1360,7 +1360,7 @@ function Composer({
           <Box style={composerStyles.button}>
             <ActivityIndicator size="small" color={iconColor} />
           </Box>
-        ) : hasText ? (
+        ) : showTools ? (
           <Pressable
             testID={automationLocatorsDataState.chatScreen.sendButton}
             accessibilityRole="button"
@@ -1375,7 +1375,7 @@ function Composer({
           >
             <Icon as={SendIcon} size="md" style={{ color: '#fff' }} />
           </Pressable>
-        ) : showTools ? null : (
+        ) : (
           toolButtons
         )}
       </HStack>
