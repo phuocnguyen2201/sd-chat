@@ -77,6 +77,7 @@ FLOWS=(
   maestro/delete-message.yaml
   maestro/interactive-users.yaml
   maestro/search-bar.yaml
+  maestro/delete-chat.yaml # also runs create-group-chat and rename-group-chat
   maestro/toggle-darkmode.yaml
   maestro/security-backup.yaml
   maestro/change-display-name.yaml
@@ -84,6 +85,9 @@ FLOWS=(
   maestro/change-password.yaml
   maestro/forgot-password-form.yaml
   maestro/offline-mode.yaml
+  # Last: if one fails signed out, only the other one is affected.
+  maestro/sign-out.yaml
+  maestro/remembered-account.yaml
 )
 
 run_flow() {
@@ -92,6 +96,7 @@ run_flow() {
   echo "::group::$name"
   maestro test "$flow" \
     -e MAESTRO_EMAIL="$EMAIL" -e MAESTRO_PASSWORD="$PASSWORD" -e MAESTRO_USER="$USER" \
+    -e EMAIL="$EMAIL" -e PASSWORD="$PASSWORD" \
     -e MAESTRO_INBOX_PASSWORD="$INBOX_PASSWORD" \
     -e MAESTRO_SUPABASE_URL="$SUPABASE_URL" -e MAESTRO_SUPABASE_KEY="$SUPABASE_KEY" \
     --format junit --output "$OUT/$name.xml" \
@@ -149,9 +154,12 @@ done
 run_flow maestro/ci/teardown-account.yaml \
   || echo "::warning::Could not delete CI account $EMAIL; remove it in Supabase."
 
+# After teardown, because it wipes the app's data, the account's key included.
+run_flow maestro/login-errors.yaml || failed+=(login-errors.yaml)
+
 {
   echo "## Maestro"
-  echo "Ran ${#FLOWS[@]} flows, ${#failed[@]} failed."
+  echo "Ran $((${#FLOWS[@]} + 1)) flows, ${#failed[@]} failed."
   for f in "${failed[@]}"; do echo "- ❌ $f"; done
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 

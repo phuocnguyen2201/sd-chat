@@ -8,7 +8,7 @@
 ## Forgot password (2026-12-29): needed before release
 1. **Dashboard → Authentication → Email Templates → Reset password:** subject `Your SD Chat password reset code`, body from `supabase/templates/recovery.html`. It must contain `{{ .Token }}` and no link.
 2. **Dashboard → Authentication → Email:** set the OTP length to 8 (the app accepts 6 to 10).
-3. ~~Set up custom SMTP.~~ Done (reported by the user, 2026-12-29). The email limit is now the one in Dashboard → Authentication → Rate Limits.
+3. **Custom SMTP can only reach verified addresses.** If Supabase sends through Cloudflare Email Sending, the Workers Free plan delivers only to verified destination addresses, so real users and CI get no confirmation or reset emails. Either upgrade to Workers Paid or switch the SMTP provider (e.g. Resend). Then sign up with an address that is not verified in Cloudflare to check. Also set the hourly limit in Dashboard → Authentication → Rate Limits.
 4. Then reset a test account's password in the app.
 
 ## #9 and #12 (2026-10-09): written and tested, not applied to the live project

@@ -30,7 +30,9 @@
 6. No runtime numbers (FPS, RAM, start time): Flashlight needs a release build. CryptoBench has not been run on a phone.
 
 ## Maestro (2026-12-27): flows fixed, CI still red
-1. CI sign-up: falls back to testmail.app when mail.tm has no domains (the last 4 runs stopped there, before any app test). The secrets are set and testmail.app was picked in run 52613972771, but an Android popup covered the login screen before sign-up. Push the popup fix in `run-maestro.sh`, then check that the confirmation email arrives and how the 16 app flows do.
+1. CI is green: run 52613972771 (attempt 2, 2026-12-29) passed all 16 flows, with sign-up through testmail.app. Its clean-up failed: delete the left-over account `sdchat-ci-52613972771-2-17756@inbox.testmail.app` in Supabase. The fix and the six added flows are not pushed yet.
+   - Next, in order: a receiving test (a script signs in as a second test user and sends an encrypted message; needs its own account), then `backup-key` / `recover-key-from-backup` / the pairing flows.
+   - Never covered on emulators: push (the app skips it there), QR key transfer, real fingerprint or Face ID.
 2. Not run on a device after the edits: sign-out, change-password, login. Also not run: login-ios, login-errors, change-display-name, backup-key, recover-key-from-backup, remembered-account, pairing-*, account creation and deletion, send-images, send-files.
 3. The flows need "Android Simulator" and "Testing" in the first 15 of the users bar (sorted by username). Past 15 users they can drop out.
 4. On a dev build, drag Expo's floating Tools button off the "+" first.

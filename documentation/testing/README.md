@@ -193,15 +193,16 @@ Each run:
 1. Picks an inbox so the sign-up confirmation email can be read: mail.tm if it has a domain, otherwise testmail.app (free plan: 100 emails a month). testmail.app needs the GitHub secrets `TESTMAIL_NAMESPACE` and `TESTMAIL_API_KEY`; local flows take them as `-e MAESTRO_TESTMAIL_NAMESPACE=… -e MAESTRO_TESTMAIL_API_KEY=…`. CI removes the key from the results before uploading them.
 2. Signs up with `maestro/ci/setup-account.yaml`.
 3. Runs the flows below. Every flow runs even if an earlier one fails.
-4. Always deletes the account with `maestro/ci/teardown-account.yaml`.
+4. Always deletes the account with `maestro/ci/teardown-account.yaml`, signing in first if a failed flow left the app signed out.
+5. Runs `login-errors`, which wipes the app's data and so has to come after the account is deleted.
 
 The chat flows need two seeded users in the database, **"Android Simulator"** and **"Testing"**. `search-bar` finds the first and checks that the second disappears.
 
-**Run in CI, in this order:** `send-messages`, `send-reaction`, `close-reaction-panel`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password-mismatch`, `change-password`, `forgot-password-form`, `offline-mode`.
+**Run in CI, in this order:** `send-messages`, `send-reaction`, `close-reaction-panel`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `delete-chat` (also runs `create-group-chat` and `rename-group-chat`), `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password-mismatch`, `change-password`, `forgot-password-form`, `offline-mode`, `sign-out`, `remembered-account`, `login-errors`.
 
 **`change-password`** changes to another password and back, because Supabase refuses the current one. If it stops halfway, the account's password is `MAESTRO_PASSWORD` followed by `-2`.
 
-**`offline-mode`** turns on airplane mode, restarts the app, and checks that the chat list and a saved message show, and that a message that can't be sent stays in the input. Back online, it sends that same text. It runs last and always turns airplane mode off, even when it fails. Android only: Maestro can't set airplane mode on iOS. It passes on an emulator with a dev build but hasn't run in CI yet.
+**`offline-mode`** turns on airplane mode, restarts the app, and checks that the chat list and a saved message show, and that a message that can't be sent stays in the input. Back online, it sends that same text. It always turns airplane mode off, even when it fails. Android only: Maestro can't set airplane mode on iOS. It passes on an emulator with a dev build but hasn't run in CI yet.
 
 **`search-bar`** can't pass when signed in as "Testing": your own account isn't in your chat list.
 
@@ -220,7 +221,7 @@ The chat flows need two seeded users in the database, **"Android Simulator"** an
 | `create-account-without-picutre-enable-biometric-authentication` | Needs an enrolled fingerprint |
 | `forgot-password` | Sends one more email and changes the password. Needs the new email template and `MAESTRO_NEW_PASSWORD` |
 | `signup-unconfirmed`, `delete-account` | Create extra temporary accounts |
-| `backup-key`, `recover-key-from-backup`, `pairing-code-verify`, `pairing-code-cancel`, `pairing-code-lockout`, `create-group-chat`, `rename-group-chat`, `delete-chat`, `login-errors`, `sign-out` | Not added to `run-maestro.sh` yet |
+| `backup-key`, `recover-key-from-backup`, `pairing-code-verify`, `pairing-code-cancel`, `pairing-code-lockout` | Not added to `run-maestro.sh` yet |
 
 Results (JUnit XML, screenshots, `logcat.txt`) are written to `maestro-results/`. CI uploads that folder as the `maestro-results` artifact.
 

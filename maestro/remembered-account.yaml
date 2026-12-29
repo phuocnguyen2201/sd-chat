@@ -8,7 +8,9 @@ appId: com.phuocng23000.sdchat
 # Uses ${MAESTRO_EMAIL}, ${MAESTRO_PASSWORD} and the test PIN from
 # confirm-identity.yaml.
 - launchApp
-- assertVisible: "Chat.*"
+- extendedWaitUntil:
+    visible: "Chat.*"
+    timeout: 50000
 - tapOn: "Settings"
 - scrollUntilVisible:
     element: { id: "logout-button" }

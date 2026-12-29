@@ -2,10 +2,22 @@ appId: com.phuocng23000.sdchat
 ---
 # CI only: delete the account setup-account.yaml created, so runs don't pile
 # up test users. launchApp restarts the app, which always opens on Chat (or on
-# Authentication if a failed flow left it signed out), never on Settings.
+# the login screen if a failed flow left it signed out), never on Settings.
+- launchApp
 
 # Wait for whichever first screen appears before deciding whether to log in;
 # checking straight after launch races the cold start.
+- extendedWaitUntil:
+    visible: "Chat.*|Authentication.*|Logined accounts"
+    timeout: 50000
+- runFlow:
+    when:
+      visible: "Authentication.*|Logined accounts"
+    commands:
+      - runFlow: ../subflows/login-with-fixture.yaml
+- extendedWaitUntil:
+    visible: "Chat.*"
+    timeout: 30000
 - tapOn: "Settings"
 - assertVisible: { id: "delete-account-button" }
 - tapOn: { id: "delete-account-button" }

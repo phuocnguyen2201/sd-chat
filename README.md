@@ -118,133 +118,19 @@ SD Chat leverages Supabase as its complete backend solution, providing:
 
 ```
 sd-chat/
-├── app/                        # Application screens and routes
-│   ├── +html.tsx               # Web HTML shell
-│   ├── +not-found.tsx          # 404 / fallback route
-│   ├── _layout.tsx             # Root layout (providers, themes, routing shell)
-│   ├── index.tsx               # Root entry (redirects to Bootstrap)
-│   ├── Bootstrap.tsx           # Bootstrap / gate screen (session + push init)
-│   ├── login.tsx               # Authentication (login/register) screen
-│   ├── ForgotPassword.tsx      # Reset a password with an emailed code
-│   ├── CompleteProfile.tsx     # Profile setup screen
-│   ├── modal.tsx               # Global modal route
-│   └── tabs/                   # Tab + nested navigation
-│       ├── _layout.tsx         # Tabs stack layout
-│       ├── (tabs)/             # Bottom tab navigator screens
-│       │   ├── _layout.tsx     # Tabs layout (Chat, Settings)
-│       │   ├── Chat.tsx        # Main chat list
-│       │   └── Settings.tsx    # User settings
-│       ├── msg/                # Message / room routes
-│       │   ├── [room_id].tsx   # Individual encrypted chat room
-│       │   └── ChatRoomEditing.tsx # Room editing utilities
-│       └── managekeys/         # Key management, pairing and recovery
-│           ├── BiometricAuthentication.tsx # Gate in front of key management
-│           ├── EnableBiometric.tsx     # Touch ID / Face ID setup
-│           ├── ManageKeys.tsx          # Hub: share keys, receive keys, back up
-│           ├── PairingCode.tsx         # Old device: show the 4-digit code
-│           ├── EnterPairingCode.tsx    # New device: enter that code
-│           ├── ScanningKeys.tsx        # New device: scan the key QR
-│           ├── BackupKey.tsx           # Seal the key behind a passphrase
-│           └── RecoverKey.tsx          # Recover the key from the vault
-├── components/                 # Reusable UI components
-│   ├── CreateGroupChat.tsx
-│   ├── EditScreenInfo.tsx
-│   ├── ExternalLink.tsx
-│   ├── ForwardMessage.tsx
-│   ├── LoadingModal.tsx
-│   ├── MessageAction.tsx
-│   ├── Push.tsx
-│   ├── QrScannerView.tsx       # Shared camera + permission component
-│   ├── SettingsRow.tsx         # A setting as one button
-│   ├── Themed.tsx
-│   ├── ZoomImage.tsx
-│   ├── useClientOnlyValue.ts
-│   ├── useClientOnlyValue.web.ts
-│   ├── useColorScheme.ts
-│   ├── useColorScheme.web.ts
-│   └── ui/                     # Gluestack UI primitives
-├── utility/                    # Core business logic & helpers
-│   ├── connection.ts           # Supabase client
-│   ├── handleStorage.ts        # File/image storage (Supabase buckets)
-│   ├── messages.ts             # Domain APIs (auth, profiles, conversations, messages, realtime)
-│   ├── localstorage/           # Local persistence helpers
-│   ├── account/                # Account deletion (server + local teardown)
-│   ├── biometricsSecurity/     # Touch ID / Face ID checks
-│   ├── push-notification/      # Push notification registration + token storage
-│   │   └── push-Notification.ts
-│   ├── securedMessage/         # E2E encryption, key sync and key recovery
-│   │   ├── secured.ts          # Message encryption / key wrapping
-│   │   ├── ConversationKeyManagement.ts # Conversation key cache + SecureStore
-│   │   ├── ConversationKeyResolver.ts   # Find or unwrap a conversation's key
-│   │   ├── KeySyncPayload.ts   # Builds the payload a paired device hands over
-│   │   ├── LocalPairingCode.ts # Same-room 4-digit code gate client
-│   │   ├── DeviceIdentity.ts   # Stable device id + `devices` registration
-│   │   ├── RemoteDevicePairing.ts # Server-relayed pairing (no screen yet)
-│   │   ├── DevicePairingFunctionClient.ts # Edge Function caller
-│   │   ├── DevicePairing.ts    # Unused: removed ephemeral-ECDH handshake
-│   │   └── VaultBackup.ts      # Key backup / recovery via the vault
-│   ├── session/                # Global session state
-│   │   └── SessionProvider.tsx # Session context (user, profile, conversationKey)
-│   └── types/                  # Shared TS types
-│       ├── supabse.ts
-│       └── user.ts
-├── supabase/                   # Supabase project files
-│   ├── config.toml             # Supabase CLI config
-│   └── functions/              # Edge Functions (Deno)
-│       ├── push/               # Push notification function
-│       │   ├── index.ts
-│       │   └── deno.json, .npmrc
-│       └── device-pairing/     # Pairing codes + server-relayed key handover
-├── sd-chat-vault/              # Self-hosted key vault (runs on a Raspberry Pi)
-│   ├── DEPLOY.md               # Setup, verification, ES256 promotion
-│   ├── NOTES.md                # Design decisions and what changed in build-out
-│   ├── install-vault.sh        # Writes the whole stack onto the Pi
-│   ├── docker-compose.yml      # vault-service + cloudflared + JWKS refresher
-│   ├── .env.example            # What the Pi needs configured
-│   ├── vault-service/          # Fastify blob store (Node 22, unprivileged)
-│   │   ├── Dockerfile
-│   │   └── src/
-│   │       ├── index.ts        # PUT/GET/DELETE /backup/:userId
-│   │       ├── auth.ts         # Local JWT verification (ES256 or HS256)
-│   │       └── jwks-refresh.ts # Refreshes the cached Supabase public keys
-│   ├── supabase/migrations/    # `key_backups` table + RLS
-│   └── cloudflared/            # Only used for a config-file tunnel
-├── documentation/              # In-repo documentation grouped by feature
-│   ├── app/
-│   │   ├── index.md            # Auth screen docs
-│   │   ├── ForgotPassword.md   # Password reset docs
-│   │   ├── CompleteProfile.md  # Profile screen docs
-│   │   └── tabs/
-│   │       ├── Chat.md
-│   │       ├── Settings.md
-│   │       ├── msg/
-│   │       │   └── room_id.md
-│   │       └── managekeys/     # One file per key-management screen,
-│   │                           # including BackupKey.md and RecoverKey.md
-│   ├── supabase/README.md      # Supabase & Edge Functions docs
-│   └── utility/README.md       # Utility layer (APIs, encryption, session)
-├── maestro/                    # Automated test scenario definitions
-│   ├── change-display-name.yaml
-│   ├── change-password.yaml
-│   ├── create-account-with-picture.yaml
-│   ├── forward-message.yaml
-│   ├── interactive-users.yaml
-│   ├── login-ios.yaml
-│   ├── login.yaml
-│   ├── search-bar.yaml
-│   ├── send-files.yaml
-│   ├── send-images.yaml
-│   ├── send-messages.yaml
-│   ├── send-reaction.yaml
-│   └── toggle-darkmode.yaml
-├── components/ui/...           # Gluestack component implementations
-├── assets/                     # Icons, images, fonts
-├── constants/                  # App-wide constants
-├── types/                      # Additional global type declarations
-├── global.css                  # Global web styles
-├── metro.config.js             # Metro bundler config
-├── tailwind.config.js          # Tailwind / NativeWind config
-└── tsconfig.json               # TypeScript configuration
+├── .github/         # CI workflows and the script that runs the Maestro tests
+├── app/             # Screens and routes (expo-router): login, chats, settings, key management
+├── assets/          # Fonts, icons and images
+├── components/      # Reusable UI components, including the Gluestack ones, and their tests
+├── confirm-page/    # Static web page that confirms a new account from the email link
+├── constants/       # Colors, emojis, input styles and test IDs
+├── documentation/   # Docs by feature: screens, Supabase, testing, accessibility
+├── maestro/         # End-to-end test flows and their mail scripts
+├── perf/            # Performance checks (Flashlight and render tests)
+├── sd-chat-vault/   # Self-hosted key backup service (runs on a Raspberry Pi)
+├── supabase/        # Config, database migrations and tests, Edge Functions, email templates
+├── types/           # Global type declarations
+└── utility/         # App logic: encryption, sessions, sign-in, messages, push, offline storage
 ```
 
 ## Security Architecture

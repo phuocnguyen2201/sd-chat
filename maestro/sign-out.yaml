@@ -3,7 +3,9 @@ appId: com.phuocng23000.sdchat
 # Covers: Settings -> Sign Out -> login screen, then signing back in on the
 # same device goes straight to the chats (the key is still on the device).
 - launchApp
-- assertVisible: "Chat.*"
+- extendedWaitUntil:
+    visible: "Chat.*"
+    timeout: 50000
 - tapOn: "Settings"
 - scrollUntilVisible:
     element: { id: "logout-button" }
