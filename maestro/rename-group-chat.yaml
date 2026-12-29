@@ -14,8 +14,10 @@ appId: com.phuocng23000.sdchat
 
 # The TextInput sits directly below the "Group Name" label and is
 # pre-filled with the generated name, so match it positionally.
+# Tap its right edge: eraseText only deletes what is left of the cursor.
 - tapOn:
     below: "Group Name"
+    point: "95%,50%"
 - eraseText: 60
 - inputText: "QA Group Chat"
 

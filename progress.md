@@ -1,5 +1,10 @@
 # Progress Log
 
+## 2026-12-30: two failures in CI run 52628890389
+- `delete-chat`: the group was renamed to "QA Group Chatimulator". The tap put the cursor in the middle of the old name and `eraseText` only deletes to its left. `rename-group-chat.yaml` now taps the right edge of the field.
+- `login-errors`: the app crashed at launch (GWP-ASan walking the Hermes stack, SIGSEGV). It can also happen on real Android 14+ phones. New config plugin `plugins/withGwpAsanOff.js` sets `android:gwpAsanMode="never"`; checked in the generated manifest only.
+- Not committed.
+
 ## 2026-12-30: six more flows in CI
 - Added to `run-maestro.sh`: `delete-chat` (it also runs `create-group-chat` and `rename-group-chat`), `sign-out`, `remembered-account`, and `login-errors` after the account is deleted, because it wipes the app.
 - `teardown-account.yaml` restarts the app first and signs in if needed. Before, it ran inside the last chat and tapped the keyboard's Settings button, so the CI account was never deleted.

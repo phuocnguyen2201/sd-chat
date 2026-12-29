@@ -648,3 +648,7 @@ See progress.md (2026-09-26). To verify on a new APK:
 ## Offline mode: left to check (2026-12-28)
 - On a device with an expired login token, sign-out and account switch (unit tests only), iOS, a release build, and `offline-mode` in CI.
 - Not built: sending later, saved photos/files, more than 25 messages per chat, an offline banner.
+
+## CI fixes from 2026-12-30: need a CI run
+- Commit `plugins/` together with `app.json` (prebuild fails without it), push, and check that `delete-chat` and `login-errors` pass.
+- If no GWP-ASan crash shows up over several runs, the setup retry in `run-maestro.sh` can go.
