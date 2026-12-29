@@ -8,21 +8,34 @@ The Settings tab allows users to manage their profile, account settings, and aut
 ## Features
 
 ### Profile Management
-- **Display Name**: View and edit user's display name
+One card, split 1/3 photo and 2/3 display name. Each half is its own button (`avatar-image`, `edit-display-name-button`).
+- **Display Name**: Shown beside the photo. Tap it to edit
 - **Avatar Management**: 
   - View current avatar
   - Upload new avatar from photo library
   - Take new photo with camera
   - Automatic image resizing and optimization
 
-### Security & Backup
-A "Security & Backup" row with an **Open** button (testID `security-backup-button`) pushes [`/tabs/managekeys/SecurityBackup`](../../../app/tabs/managekeys/SecurityBackup.tsx), which shows three options:
-- **Key Management**: "Manage Keys" opens `/tabs/managekeys/ManageKeys` (share, receive and back up keys).
-- **Biometric Authentication**: "Manage Biometrics" opens `/tabs/managekeys/EnableBiometric` with `previousScreen: 'setting'`.
-- **App PIN**: shows Set / Not set; "Set up PIN" or "Change PIN" runs `managePin()` (the PIN state and success message live on that screen now, not in Settings).
+### Rows
+Each setting is a `SettingsRow` ([`components/SettingsRow.tsx`](../../../components/SettingsRow.tsx)): the whole card is one button with an arrow. Screen readers hear the name, the current value and a hint that says what it does.
+
+| Row | testID | Value | Opens |
+|---|---|---|---|
+| Security & Backup | `security-backup-button` | | [`SecurityBackup`](managekeys/SecurityBackup.md) |
+| Dark Mode | `dark-mode-button` | Default, Light or Dark | Theme sheet |
+| Password | `change-password-button` | Dots, read as "Hidden" | Dialog |
+
+Delete Account, Switch Account and Sign Out stay separate buttons.
+
+### Dark Mode
+A sheet with three options (`theme-option-system`, `-light`, `-dark`), read as radio buttons:
+- **Default** follows the phone, also while the app is open. Used when nothing was ever chosen.
+- **Light** and **Dark** ignore the phone.
+
+The choice is kept on the phone (`setThemeMode()` in `SessionProvider`).
 
 ### Account Security
-- **Password Change**: Update account password with confirmation
+- **Password Change**: checks the current password first, then sets the new one. A forgotten password is reset from the [login screen](../ForgotPassword.md)
 - **Account Deletion**: Permanently delete user account and all associated data
 
 ### Authentication
@@ -36,7 +49,7 @@ A "Security & Backup" row with an **Open** button (testID `security-backup-butto
 - `draftDisplayName`: Name being typed in the dialog
 - `currentPassword`, `newPassword`, `confirmPassword`: Password dialog inputs
 - `activeDialog`: Which dialog is open: `'displayName'`, `'password'`, `'deleteAccount'` or `null`
-- `showActionsheet`: Controls avatar selection actionsheet visibility
+- `showActionsheet`, `showThemeSheet`: Which sheet is open
 - `loading`: Loading state for async operations
 - `successMessage`: Success line, shown for 3 s and announced to screen readers (`StatusText`)
 
@@ -48,7 +61,9 @@ Updates the display name through `profileAPI.updateProfile()` and shows a tempor
 #### `updatePassword(currentPassword, newPassword, confirmPassword)`
 Updates user password.
 - Validates password match
-- Calls `authAPI.updatePassword()`
+- Checks the current password by signing in with it (`verifyAccountPassword`)
+- Checks the new one: sign-up rules, then known breaches (`newPasswordProblem`)
+- Calls `authAPI.updatePassword()`. Supabase refuses the password the account already has, and signs out the other devices
 - Shows success/error alerts
 - Handles errors gracefully
 
@@ -93,6 +108,7 @@ Opens camera to take new photo.
 - Three input fields (current password, new password and confirmation)
 - Secure text entry
 - Validation for password match
+- Closing it clears what was typed
 - Update and Cancel buttons
 
 ### Delete Account Dialog
@@ -108,17 +124,15 @@ Opens camera to take new photo.
 
 ### Encryption Key Management
 - **Private Key Deletion**: When account is deleted, the user's encryption private key is removed from secure storage
-- **Data Cleanup**: All encrypted messages and conversation keys are deleted
+- **Data Cleanup**: This account's keys and saved chats are removed from the phone
 
 ### Account Deletion Process
-1. Delete avatar from storage
-2. Delete encryption private key from secure storage
-3. Delete all messages in user's conversations
-4. Delete all conversation participants
-5. Delete all conversations
-6. Delete user profile
-7. Delete auth user
-8. Sign out and clear local storage
+`deleteAccountAndLocalData()` in `utility/account/deleteAccount.ts`:
+1. Deletes the avatar and the key backup, while the session still works.
+2. Calls the `delete-account` Edge Function, which deletes the profile, the auth user and this account's conversation records.
+3. Removes this account's keys, saved chats, PIN and login card from the phone.
+
+Messages, reactions and attachments stay on the server. They are encrypted and this account's keys are gone.
 
 ## Error Handling
 - **Alert Dialogs**: Shows error alerts for failed operations
@@ -145,6 +159,7 @@ Opens camera to take new photo.
 - `Avatar`, `AvatarFallbackText`, `AvatarImage`: Avatar display
 - `StatusText`: Success message
 - `AlertDialog`: Modal dialogs
-- `Actionsheet`: Bottom sheet for avatar selection
+- `Actionsheet`: Bottom sheets for the avatar and the theme
+- `SettingsRow`: A setting as one button
 - `Spinner`: Loading indicator
 - `Pressable`: Touchable components

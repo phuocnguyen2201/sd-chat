@@ -1,0 +1,22 @@
+appId: com.phuocng23000.sdchat
+---
+# After signing in: when this device has no key for the account, recover it
+# from the backup with ${MAESTRO_PHRASE}, then go to the chats.
+- extendedWaitUntil:
+    visible: "Chats|Sync your keys|Enable Biometric"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Sync your keys"
+    commands:
+      - tapOn: "OK"
+      - tapOn: "Recover from backup"
+      - tapOn: "Recovery passphrase"
+      - inputText: ${MAESTRO_PHRASE}
+      - hideKeyboard
+      - tapOn: "Recover my key"
+      - extendedWaitUntil:
+          visible: "Key recovered"
+          timeout: 60000
+      - tapOn: "OK"
+      - tapOn: "Chats"

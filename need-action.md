@@ -1,5 +1,11 @@
 # Needs action (manual steps, in order)
 
+## Forgot password (2026-12-29): needed before release
+1. **Dashboard → Authentication → Email Templates → Reset password:** subject `Your SD Chat password reset code`, body from `supabase/templates/recovery.html`. It must contain `{{ .Token }}` and no link.
+2. **Dashboard → Authentication → Email:** set the OTP length to 8 (the app accepts 6 to 10).
+3. **Check that custom SMTP is set up.** Supabase's built-in mailer sends about 2 emails an hour for the whole project, sign-ups included.
+4. Then reset a test account's password in the app.
+
 ## #9 and #12 (2026-10-09): written and tested, not applied to the live project
 Nothing below has been run against production yet. Do these in order.
 1. **Decide the group-creator case in `delete-account`** (see security-scan.md, 2026-10-09). Until decided, deleting an account that created a group with members still in it returns 409, and the app shows a generic failure.

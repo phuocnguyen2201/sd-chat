@@ -7,6 +7,7 @@ This folder documents the current Expo Router application under `app/`.
 - [`index.tsx`](../../app/index.tsx) renders [`Bootstrap.tsx`](../../app/Bootstrap.tsx) at the root route. It doesn't redirect: when Android reopened the app after Back, the redirect could fire before the router was ready and leave a blank screen.
 - [`Bootstrap.tsx`](Bootstrap.md) waits for `SessionProvider` to restore the account, initializes push notifications for authenticated users, and selects the next route.
 - [`login.tsx`](../../app/login.tsx) handles sign-in and registration. It returns to `Bootstrap` after sign-in. Registration requires a confirmed email. The link opens the browser page in [`confirm-page/`](../confirm-page/README.md), and the user logs in afterwards. There is no deep link back into the app. Sign-up checks the email format and the password policy, shows the same message whether or not the email already exists, and offers **Resend confirmation email** (60 s cooldown) after sign-up or after an `email_not_confirmed` login.
+- [`ForgotPassword.tsx`](ForgotPassword.md) resets a password with an emailed code, then returns to `login.tsx`.
 - [`CompleteProfile.tsx`](../../app/CompleteProfile.tsx) collects the required display name and optional avatar.
 - [`tabs/_layout.tsx`](../../app/tabs/_layout.tsx) registers the chat, message, and key-management stack routes.
 
@@ -17,11 +18,13 @@ This folder documents the current Expo Router application under `app/`.
 | `/` | `index.tsx` | Renders the startup bootstrap |
 | `/Bootstrap` | `Bootstrap.tsx` | Startup gate: routes the user once the session is restored |
 | `/login` | `login.tsx` | Sign in or register |
+| `/ForgotPassword` | `ForgotPassword.tsx` | Reset a password with an emailed code |
 | `/CompleteProfile` | `CompleteProfile.tsx` | Complete display name and avatar |
 | `/tabs/(tabs)/Chat` | `tabs/(tabs)/Chat.tsx` | Search users, open chats, and create groups |
 | `/tabs/(tabs)/Settings` | `tabs/(tabs)/Settings.tsx` | Profile, account, theme, and security settings |
 | `/tabs/msg/[room_id]` | `tabs/msg/[room_id].tsx` | Encrypted conversation room |
 | `/tabs/msg/ChatRoomEditing` | `tabs/msg/ChatRoomEditing.tsx` | Chat Info: shared images and files, group details |
+| `/tabs/managekeys/SecurityBackup` | `tabs/managekeys/SecurityBackup.tsx` | Keys, biometrics and app PIN |
 | `/tabs/managekeys/EnableBiometric` | `tabs/managekeys/EnableBiometric.tsx` | Enable or skip biometric setup |
 | `/tabs/managekeys/BiometricAuthentication` | `tabs/managekeys/BiometricAuthentication.tsx` | Authenticate before key management |
 | `/tabs/managekeys/ManageKeys` | `tabs/managekeys/ManageKeys.tsx` | Hub screen; generates the key-sync QR after the pairing code is verified |

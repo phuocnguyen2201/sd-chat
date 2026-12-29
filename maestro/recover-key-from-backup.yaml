@@ -20,12 +20,13 @@ appId: com.phuocng23000.sdchat
 - tapOn: "OK"
 
 # ScanningKeys, recovery mode, no pairing started: offers the pairing code,
-# the backup and delete instead of opening the camera
+# the backup, another account and delete instead of opening the camera
 - extendedWaitUntil:
     visible: "Enter the pairing code from your other device first.*"
     timeout: 15000
 - assertVisible: "Enter pairing code"
 - assertVisible: "No other device to scan from?"
+- assertVisible: "Sign in to a different account"
 - assertVisible: "No backup either?.*"
 - assertVisible: "Delete this account"
 

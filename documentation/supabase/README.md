@@ -10,7 +10,8 @@ supabase/
 ├── .gitignore          # Git ignore rules for Supabase files
 ├── config.toml         # Supabase local development configuration (auth: confirmations on, 60 s resend, password policy)
 ├── templates/
-│   └── confirmation.html  # "Confirm signup" email: links to confirm-page/ with a token_hash
+│   ├── confirmation.html  # "Confirm signup" email: links to confirm-page/ with a token_hash
+│   └── recovery.html      # "Reset password" email: a code to type in the app, no link
 ├── migrations/         # Tracked migrations (delete-own-messages, push webhook secret, profiles-on-signup)
 └── functions/
     ├── push/
@@ -240,9 +241,11 @@ pgTAP: `supabase/tests/pq_columns.test.sql` (29 checks).
   - `public_key` comes from `raw_user_meta_data.public_key` and is only accepted if it is a 44-char base64 X25519 key (otherwise `null`).
   - `username` is the email local part. On a `UNIQUE(username)` collision it becomes `<name>_<8 hex of id>`, so sign-up never fails on it and never reveals that a name is taken.
 - The confirmation email (`templates/confirmation.html`) links to the static page `confirm-page/` with `?token_hash=…&type=email`. The page calls `verifyOtp` on a button tap, then revokes the session. See `documentation/confirm-page/README.md`.
+- The reset email (`templates/recovery.html`) has a code (`{{ .Token }}`) and no link. The app checks it with `verifyOtp({ type: 'recovery' })`. See [Forgot Password](../app/ForgotPassword.md).
 - Dashboard settings that must match config.toml:
   - Site URL / Redirect URLs = the page's exact URL.
-  - The template.
+  - Both templates.
+  - OTP length (8).
   - Resend interval.
   - Password policy.
   - Steps in `need-action.md`.

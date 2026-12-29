@@ -4,9 +4,7 @@ import { useRouter } from 'expo-router';
 import { Box } from '@/components/ui/box';
 import { Text } from '@/components/ui/text';
 import { StatusText } from '@/components/StatusText';
-import { VStack } from '@/components/ui/vstack';
-import { HStack } from '@/components/ui/hstack';
-import { Button, ButtonText } from '@/components/ui/button';
+import { SettingsRow } from '@/components/SettingsRow';
 import { useSession } from '@/utility/session/SessionProvider';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
 import { AppPin } from '@/utility/auth/AppPin';
@@ -18,7 +16,7 @@ import { automationLocatorsDataState } from '@/constants/automationLocatorsDataS
 */
 export default function SecurityBackup() {
   const router = useRouter();
-  const { user, isDarkMode } = useSession();
+  const { user } = useSession();
   const { managePin } = useConfirmIdentity();
   const [hasAppPin, setHasAppPin] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -39,8 +37,6 @@ export default function SecurityBackup() {
     }
   }
 
-  const cardClass = `mb-6 p-4 ${isDarkMode == 'dark' ? 'bg-black border-white' : 'bg-white border-gray-200'} rounded-lg border`;
-
   return (
     <ScrollView className="flex-1 px-4 md:px-6 lg:px-8">
       <Box className="p-6">
@@ -52,67 +48,35 @@ export default function SecurityBackup() {
           </Box>
         ) : null}
 
-        {/* Key management */}
-        <Box className={cardClass}>
-          <HStack className="justify-between items-center">
-            <VStack className="flex-1 pr-3">
-              <Text accessibilityRole="header" className="text-lg font-semibold">Key Management</Text>
-              <Text className="text-xs text-gray-600 dark:text-gray-400">Share, receive and back up your keys</Text>
-            </VStack>
-            <Button
-              testID={automationLocatorsDataState.settingsScreen.manageKeysButton}
-              size="sm"
-              action="primary"
-              className="bg-blue-600"
-              onPress={() => router.push({ pathname: '/tabs/managekeys/ManageKeys' })}
-            >
-              <ButtonText className="text-white">Manage Keys</ButtonText>
-            </Button>
-          </HStack>
-        </Box>
+        <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.manageKeysButton}
+          title="Key Management"
+          description="Share, receive and back up your keys"
+          hint="Share, receive and back up your keys"
+          onPress={() => router.push({ pathname: '/tabs/managekeys/ManageKeys' })}
+        />
 
-        {/* Biometric authentication */}
-        <Box className={cardClass}>
-          <HStack className="justify-between items-center">
-            <VStack className="flex-1 pr-3">
-              <Text accessibilityRole="header" className="text-lg font-semibold">Biometric Authentication</Text>
-              <Text className="text-xs text-gray-600 dark:text-gray-400">Face ID or fingerprint</Text>
-            </VStack>
-            <Button
-              testID={automationLocatorsDataState.settingsScreen.manageBiometricsButton}
-              size="sm"
-              action="primary"
-              className="bg-blue-600"
-              onPress={() =>
-                router.push({
-                  pathname: '/tabs/managekeys/EnableBiometric',
-                  params: { previousScreen: 'setting' },
-                })
-              }
-            >
-              <ButtonText className="text-white">Manage Biometrics</ButtonText>
-            </Button>
-          </HStack>
-        </Box>
+        <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.manageBiometricsButton}
+          title="Biometric Authentication"
+          description="Face ID or fingerprint"
+          hint="Turns Face ID or fingerprint on or off"
+          onPress={() =>
+            router.push({
+              pathname: '/tabs/managekeys/EnableBiometric',
+              params: { previousScreen: 'setting' },
+            })
+          }
+        />
 
         {/* App PIN: the fallback when Face ID / fingerprint is not available */}
-        <Box className={cardClass}>
-          <HStack className="justify-between items-center">
-            <VStack className="flex-1 pr-3">
-              <Text accessibilityRole="header" className="text-lg font-semibold">App PIN</Text>
-              <Text className="text-xs text-gray-600 dark:text-gray-400">{hasAppPin ? 'Set' : 'Not set'}</Text>
-            </VStack>
-            <Button
-              testID={automationLocatorsDataState.settingsScreen.manageAppPinButton}
-              size="sm"
-              action="primary"
-              className="bg-blue-600"
-              onPress={handleManagePin}
-            >
-              <ButtonText className="text-white">{hasAppPin ? 'Change PIN' : 'Set up PIN'}</ButtonText>
-            </Button>
-          </HStack>
-        </Box>
+        <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.manageAppPinButton}
+          title="App PIN"
+          value={hasAppPin ? 'Set' : 'Not set'}
+          hint={hasAppPin ? 'Changes your app PIN' : 'Sets up an app PIN'}
+          onPress={handleManagePin}
+        />
       </Box>
     </ScrollView>
   );

@@ -18,6 +18,18 @@ export const automationLocatorsDataState = {
         backToAccountsLink: 'back-to-accounts-link',
         accountPasswordInput: 'account-password-input',
         accountPasswordSubmit: 'account-password-submit',
+        forgotPasswordLink: 'forgot-password-link',
+        accountForgotPasswordLink: 'account-forgot-password-link',
+    },
+    forgotPasswordScreen:{
+        emailInput: 'forgot-email-input',
+        sendCodeButton: 'send-code-button',
+        codeInput: 'reset-code-input',
+        newPasswordInput: 'reset-new-password-input',
+        confirmPasswordInput: 'reset-confirm-password-input',
+        savePasswordButton: 'reset-save-button',
+        resendCodeButton: 'resend-code-button',
+        backToLoginLink: 'back-to-login-link',
     },
     completeProfileScreen:{
         displayNameInput: 'display-name-input',
@@ -40,7 +52,8 @@ export const automationLocatorsDataState = {
         deleteChatButton: 'delete-chat-button',
     },
     settingsScreen:{
-        darkModeSwitch: 'dark-mode-switch',
+        darkModeButton: 'dark-mode-button',
+        themeOption: 'theme-option',
         assertLightMode: 'assert-light-mode',
         assertDarkMode: 'assert-dark-mode',
         avatarImage: 'avatar-image',

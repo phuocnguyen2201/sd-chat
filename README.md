@@ -37,7 +37,7 @@ SD Chat is a modern messaging application that prioritizes security and user exp
 - **Modern Design**: Clean, intuitive interface built with Gluestack UI components
 - **Responsive Layout**: Optimized for both iOS and Android devices
 - **Keyboard Handling**: Smart keyboard avoidance for seamless typing experience
-- **Dark Mode Support**: Automatic theme adaptation based on system preferences
+- **Dark Mode**: Default (follows the phone), Light or Dark
 
 ## Technologies Used
 
@@ -92,6 +92,7 @@ SD Chat leverages Supabase as its complete backend solution, providing:
 
 ### Authentication
 - **Email/Password Auth**: Secure user authentication with Supabase Auth
+- **Password Reset**: A code sent by email, typed in the app
 - **Session Management**: Automatic token refresh and session persistence
 - **User Profiles**: Extended user data stored in profiles table
 
@@ -124,6 +125,7 @@ sd-chat/
 │   ├── index.tsx               # Root entry (redirects to Bootstrap)
 │   ├── Bootstrap.tsx           # Bootstrap / gate screen (session + push init)
 │   ├── login.tsx               # Authentication (login/register) screen
+│   ├── ForgotPassword.tsx      # Reset a password with an emailed code
 │   ├── CompleteProfile.tsx     # Profile setup screen
 │   ├── modal.tsx               # Global modal route
 │   └── tabs/                   # Tab + nested navigation
@@ -153,6 +155,7 @@ sd-chat/
 │   ├── MessageAction.tsx
 │   ├── Push.tsx
 │   ├── QrScannerView.tsx       # Shared camera + permission component
+│   ├── SettingsRow.tsx         # A setting as one button
 │   ├── Themed.tsx
 │   ├── ZoomImage.tsx
 │   ├── useClientOnlyValue.ts
@@ -209,6 +212,7 @@ sd-chat/
 ├── documentation/              # In-repo documentation grouped by feature
 │   ├── app/
 │   │   ├── index.md            # Auth screen docs
+│   │   ├── ForgotPassword.md   # Password reset docs
 │   │   ├── CompleteProfile.md  # Profile screen docs
 │   │   └── tabs/
 │   │       ├── Chat.md

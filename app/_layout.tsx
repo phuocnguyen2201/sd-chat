@@ -62,7 +62,7 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const { isDarkMode, fetchThemeMode } = useSession();
+  const { themeMode, isDarkMode, fetchThemeMode } = useSession();
 
   useEffect(() => {
     fetchThemeMode();
@@ -73,7 +73,7 @@ function RootLayoutNav() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style={colorMode === 'dark' ? 'light' : 'dark'} />
-      <GluestackUIProvider mode={colorMode}>
+      <GluestackUIProvider mode={themeMode === 'system' ? 'system' : colorMode}>
         <ThemeProvider value={colorMode === 'dark' ? DarkTheme : DefaultTheme}>
           <ConfirmIdentityProvider>
             <Slot />

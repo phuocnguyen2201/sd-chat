@@ -8,8 +8,8 @@ appId: com.phuocng23000.sdchat
 - tapOn: "Settings"
 - tapOn: { id: "security-backup-button" }
 - scrollUntilVisible:
-    element: "Manage Keys"
-- tapOn: "Manage Keys"
+    element: { id: "manage-keys-button" }
+- tapOn: { id: "manage-keys-button" }
 - runFlow: confirm-identity.yaml
 - assertVisible: "Share Keys"
 - assertVisible: "Receive Keys"

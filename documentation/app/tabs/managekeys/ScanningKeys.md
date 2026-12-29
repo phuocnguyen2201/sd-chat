@@ -18,7 +18,10 @@
 
 ## The way out when there is nothing to scan
 
-Below the camera, this screen offers `Recover from backup`, which pushes `/tabs/managekeys/RecoverKey`. That matters most when the key guard has sent someone to `EnterPairingCode` with `?recovery=1` — a device holding no usable key, whose owner may have no second device to scan from. `EnterPairingCode` in recovery mode links here ("Back to other options") without a pairing in progress. The `recovery=1` branch additionally offers account deletion, as the last resort when neither a QR nor a backup exists.
+Below the camera, this screen offers `Recover from backup`, which pushes `/tabs/managekeys/RecoverKey`. That matters most when the key guard has sent someone to `EnterPairingCode` with `?recovery=1` — a device holding no usable key, whose owner may have no second device to scan from. `EnterPairingCode` in recovery mode links here ("Back to other options") without a pairing in progress. The `recovery=1` branch also offers two more ways out:
+
+- **Sign in to a different account** opens `/login`, like Switch Account in Settings. The current account stays signed in until another one takes over, so Back returns here (the "Sync your keys" notice shows again), and nothing is deleted.
+- **Delete this account**, as the last resort when neither a QR nor a backup exists.
 
 See `RecoverKey.md` for what recovery restores (the identity key) and what it does not (conversation keys, which come back lazily through `ConversationKeyResolver`).
 

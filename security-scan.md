@@ -19,6 +19,34 @@ Latest status for every finding. The dated entries below keep their status as of
 
 Other follow-ups: #8c set `SIGNATURES_REQUIRED_AFTER` once most users are on the new build; #23 the remote pairing screens (S4.3.2, S4.3.3) must use the new `challenge`/`reveal`/`approve` API.
 
+## 2026-12-29: mobile security research (reading only, no scan)
+
+What commonly goes wrong in mobile apps, compared with this code. "Seen" means read in the code, not exploited; nothing here has a finding number yet.
+
+**Handled in the new forgot-password flow**
+| Risk | What we do |
+|---|---|
+| Reset link caught by another app using our URL scheme ([React Native](https://reactnative.dev/docs/security), [Android](https://developer.android.com/privacy-and-security/risks/unsafe-use-of-deeplinks)) | Typed code, no link |
+| The code alone signs someone in ([OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)) | Separate client that saves nothing; user logs in afterwards |
+| Finding out who has an account | Same message for unknown emails and per-user limits |
+| Old sessions survive a reset | All signed out. Access tokens already issued still work until they expire (up to 1 h, see #36) |
+| Reset destroys chat keys | Keys are not touched; the screen says a new phone also needs the key backup |
+
+**Open, to triage**
+| Severity | Issue | Suggested fix |
+|---|---|---|
+| High | QR / linked-device phishing is used against messaging apps ([FBI](https://www.ic3.gov/PSA/2026/PSA260320)). Our pairing protocol was not reviewed for this | Show the new device's name, warn never to share the code, notify other devices |
+| Medium-high | Decrypted text in notifications can show on the lock screen (`MessageNotification.ts:123`) | "Hide message text" setting |
+| Medium | "Secure password change" accepts any session under 24 h old; the current-password check is only in the app ([Supabase](https://supabase.com/docs/guides/auth/password-security)) | Server-side "require current password". Installed supabase-js 2.89.0 has no `current_password` type, so upgrade first |
+| Medium | No screenshot protection on key, pairing and password screens | `expo-screen-capture` |
+| Medium | Decrypted attachments stay in the cache if the app is killed (`EncryptedAttachment.tsx:104`) | Delete `att-*` at start and sign-out |
+| Medium | The local `android/` folder looks stale and has `allowBackup="true"`, while `app.json` says false | Prebuild again before any local release build |
+| Medium | Chat screen takes its id and title from the URL (`[room_id].tsx:70`) | Check the id, load the name from data |
+| Medium | Key backup uses scrypt N=2^15, p=1; [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) lists p=3 at that N | Raise the cost for new backups |
+| Low | Push sends without an Expo access token; many `console.*` calls in release; URL scheme is still the template's `starterkitexpo` | Expo push security; strip logs; rename the scheme |
+
+**Not verified:** hosted Supabase settings, a release APK, certificate pinning, the vault server.
+
 ## 2026-12-18 — OWASP Top 10:2025 review (manual, local stack, `main` @ `8aad774`)
 
 Done with the project skill `.claude/skills/owasp-top-10-review/` (Strix's agents weren't run: no LLM key). Only what was reproduced counts as a finding.

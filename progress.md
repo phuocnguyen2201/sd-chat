@@ -1,5 +1,19 @@
 # Progress Log
 
+## 2026-12-29: Settings rows, theme options, forgot password
+- Settings and Security & Backup: each card is now one button (`components/SettingsRow.tsx`); Open / Edit / Change / Manage buttons are gone. Screen readers get name, value and a hint. Delete Account, Switch Account and Sign Out are unchanged.
+- Settings: the photo card is split 1/3 photo, 2/3 display name (tap to edit); the separate Display Name row is gone.
+- Dark Mode: the switch is replaced by a sheet with Default (follows the phone), Light and Dark. Nothing saved now means Default; it used to mean Light. `SessionProvider` has `themeMode` / `setThemeMode`; `isDarkMode` is still what the screens read.
+- Forgot password (`app/ForgotPassword.tsx`, `utility/auth/passwordReset.ts`): email, then a typed code and a new password. No link, and its own Supabase client, so the code alone signs nobody in. Reached from the login form and from a saved account's password box. All sessions are signed out afterwards; keys on the device are not touched.
+- Change password already existed. Typed passwords are now cleared when its dialog closes.
+- Tests: new `settings`, `forgotPassword`, `passwordReset`, `ThemeMode` suites (24 tests). Maestro: new `forgot-password.yaml` and `forgot-password-form.yaml`; `toggle-darkmode` rewritten; `change-password` changes to another password and back, because Supabase refuses the current one. Removed `send-emojies.yaml` from the EAS list (the file doesn't exist).
+- `passwordReset.ts` was also run against a real local auth server (GoTrue 2.197.0) with our email template: all checks passed.
+- Mobile security research added to `security-scan.md`.
+- `documentation/` and `README.md` updated; new page `documentation/app/ForgotPassword.md`.
+- Regression: 3 rounds. Jest 307/307 each time. Device (Android 17 emulator, dev build): toggle-darkmode, security-backup, change-password-mismatch, forgot-password-form, sign-out and the password half of remembered-account passed 3/3. search-bar failed 3/3 on its last step only because the test account is itself called "Testing", which that step looks for; CI uses another account.
+- Key recovery screen (`ScanningKeys.tsx`, signed in but no key on the device): new "Sign in to a different account" button that opens the login screen, so it is no longer a dead end. Buttons on that screen are now all full width and the same height, text is larger, and dividers separate the options. New `scanningKeys` test suite.
+- Not committed.
+
 ## 2026-12-28: chat reading order and grouped media buttons
 - Screen readers now read a chat from the top message on screen down to the newest, then photo, emojis, file, message box. Before, they went from the newest up (L7). While a screen reader is on, `[room_id].tsx` uses a normal list instead of the inverted one, stays at the newest message itself, and hides messages that are not on screen. Without one, the list is unchanged.
 - Input bar: photo, emojis and file are one group on the left. With text in the box they fold into a `<` button ("Access media") that brings them back; typing folds them again. Send is always shown: grey until there is text.

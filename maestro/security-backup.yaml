@@ -4,7 +4,7 @@ appId: com.phuocng23000.sdchat
 # (Key Management, Biometric Authentication, App PIN), Manage Biometrics opens
 # Enable Biometric, and Back returns to Security & Backup, then to Settings.
 # Manage Keys itself is covered by the flows using subflows/open-manage-keys.yaml.
-# The PIN button is only checked for, not tapped: it opens the PIN setup that
+# The PIN row is only checked for, not tapped: it opens the PIN setup that
 # confirm-identity.yaml relies on (PIN 1234).
 # Android only (like show-pairing-code.yaml): `back` is the system Back key.
 - launchApp
@@ -13,7 +13,7 @@ appId: com.phuocng23000.sdchat
     timeout: 50000
 - tapOn: "Settings"
 - assertVisible: "Security & Backup"
-- assertNotVisible: "Manage Keys"
+- assertNotVisible: "Key Management"
 - tapOn: { id: "security-backup-button" }
 
 # Security & Backup screen
@@ -25,7 +25,6 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "App PIN"
 - assertVisible: "Set|Not set"
 - assertVisible: { id: "manage-app-pin-button" }
-- assertVisible: "Set up PIN|Change PIN"
 
 # Opened from settings, Enable Biometric stays put (no redirect to Chat)
 - tapOn: { id: "manage-biometrics-button" }

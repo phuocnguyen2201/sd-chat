@@ -13,6 +13,10 @@ utility/
 ├── announce.ts                      # Says a message through VoiceOver / TalkBack
 ├── overlayAccessibility.ts          # Hides the screen behind dialogs from screen readers, moves focus, tells if one is on
 ├── emojiSearch.ts                   # Emoji search over constants/emojis.json (generated from emojibase-data 18, MIT)
+├── auth/
+│   ├── passwordReset.ts             # Forgot password: emailed code, then a new password
+│   ├── passwordPolicy.ts            # Rules for a new password, then the breach check
+│   └── verifyAccountPassword.ts     # Checks the signed-in account's password
 ├── push-notification/
 │   ├── push-Notification.ts         # Push notification registration and management
 │   └── MessageNotification.ts       # Android data-only pushes: decrypt, check the sender signature, show
@@ -418,6 +422,9 @@ Same rules as notification previews: only keys already on this phone, no network
 
 gluestack's `useRNModal` isn't used: iOS can't show a second native modal while the first is closing, and "Delete account" goes from a dialog straight to the PIN prompt.
 
+### `auth/passwordReset.ts`
+**Export**: `startPasswordReset(email)` returns `sendCode()` and `finish(code, newPassword)`. Both resolve to a message to show, or `null` when they worked. It uses its own Supabase client that saves no session; don't move it to the shared one. Rules: [Forgot Password](../app/ForgotPassword.md#rules).
+
 ### `session/SessionProvider.tsx`
 **Purpose**: React context for session, profile, theme, and conversation-key state. (Note: this section previously documented an older `UserContext.tsx`/`useUser()` API that no longer exists in the codebase; corrected here in passing, not otherwise audited today.)
 
@@ -425,13 +432,14 @@ gluestack's `useRNModal` isn't used: iOS can't show a second native modal while 
 
 **State** (`SessionState`):
 - `user`, `profile`: current authenticated user and profile
-- `isDarkMode`: theme preference
+- `themeMode`: what the user chose: `'system'` (Default), `'light'` or `'dark'`
+- `isDarkMode`: `'light'` or `'dark'`, what `themeMode` comes to right now. Screens read this one
 - `conversationKey`, `currentConversationId`: the currently-open conversation's key material
 - `loading`, `initialized`: startup/auth-check state
 
 **Methods** (`SessionContextType`):
 - `refreshProfile()`: refetch profile from database
-- `fetchThemeMode()` / `setDarkMode()`: theme persistence
+- `fetchThemeMode()` / `setThemeMode()`: theme persistence (AsyncStorage key `darkmode`; nothing saved means `'system'`)
 - `logout()`: sign out, clear state, redirect to home
 - `setCurrentConversation()` / `getConversationKey()` / `clearCurrentConversation()`: conversation-key context used while a chat room is open
 

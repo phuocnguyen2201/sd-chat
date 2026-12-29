@@ -14,10 +14,10 @@ The Login screen provides sign-in and registration functionality. After a succes
 - **Registration**: Create new account with email, password, and automatic key pair generation
 - **Password Visibility**: Toggle to show/hide password
 - **Saved Accounts**: When accounts are saved on this phone, their cards show first (`RememberedAccountsPanel`). Tap a card to sign in; the ⋮ button beside it removes the account from the phone
+- **Forgot Password**: **Forgot password?** on the form and in a saved account's password box opens [`/ForgotPassword`](ForgotPassword.md). It comes back with the email filled in (`email` param)
 - **Form Validation**: Basic email and password validation
 
 ### User Flow
-- **After Login**: 
 - **After Login**: Refreshes the session profile and redirects to `/Bootstrap`.
 - **After Registration**: 
   - Shows success message
@@ -54,12 +54,6 @@ Handles user registration.
 4. On error:
    - Displays error message
    - Deletes private key if registration fails
-
-#### `getPublicKey()`
-Generates a new encryption key pair for the user.
-- Uses `MessageEncryption.generateKeyPair()`
-- Returns public key for database storage
-- Private key automatically stored in secure storage
 
 ## Encryption Setup
 
@@ -102,7 +96,7 @@ Generates a new encryption key pair for the user.
 ### Alert Dialog
 - **Purpose**: Display authentication status messages
 - **Messages**:
-  - Registration success: "Registration successful! Please check your email to verify your account."
+  - Registration: the same message whether or not the email already has an account
   - Login errors: Error message from API
   - Registration errors: Error message from API
 

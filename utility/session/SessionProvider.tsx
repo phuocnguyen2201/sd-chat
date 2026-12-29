@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback, useMemo } from 'react';
+import { useColorScheme } from 'react-native';
 import { supabase } from '../connection';
 import { User, Profile } from '../types/user';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,10 +10,14 @@ import { RememberedAccounts } from '../auth/RememberedAccounts';
 import { signOutThisDevice } from '../auth/signOutThisDevice';
 import { utilityFunction } from '../handleStorage';
 
+/** 'system' follows the phone. */
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 export interface SessionState {
   user: User;
   profile: Profile;
-  isDarkMode: string;
+  themeMode: ThemeMode;
+  isDarkMode: string; // 'light' or 'dark': what themeMode comes to right now
   conversationKey: Uint8Array | null; // Current conversation key
   currentConversationId: string | null;
   loading: boolean;
@@ -23,7 +28,7 @@ export interface SessionContextType extends SessionState {
   // Session management
   refreshProfile: () => Promise<void>;
   fetchThemeMode: () => Promise<void>;
-  setDarkMode: (mode: 'light' | 'dark') => Promise<void>;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
   logout: () => Promise<void>;
   setCurrentConversation: (conversationId: string, key: Uint8Array | null) => Promise<void>;
   getConversationKey: (conversationId: string) => Promise<Uint8Array | null>;
@@ -54,7 +59,9 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [initialized, setInitialized] = useState<boolean>(false);
-  const [isDarkMode, setIsDarkMode] = useState<string>('light');
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+  const systemScheme = useColorScheme();
+  const isDarkMode = (themeMode === 'system' ? systemScheme : themeMode) === 'dark' ? 'dark' : 'light';
 
   const isInitializing = useRef(false);
 
@@ -302,17 +309,17 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   const fetchThemeMode = useCallback(async () => {
     try {
       const updated = await AsyncStorage.getItem('darkmode');
-      setIsDarkMode(updated === 'dark' ? 'dark' : 'light');
+      setThemeModeState(updated === 'dark' || updated === 'light' ? updated : 'system');
     } catch (error) {
       console.warn('Error fetching dark mode setting:', error);
-      setIsDarkMode('light');
+      setThemeModeState('system');
     }
   }, []);
 
   // Set theme mode in state and persist it
-  const setDarkMode = useCallback(async (mode: 'light' | 'dark') => {
+  const setThemeMode = useCallback(async (mode: ThemeMode) => {
     try {
-      setIsDarkMode(mode);
+      setThemeModeState(mode);
       await AsyncStorage.setItem('darkmode', mode);
     } catch (error) {
       console.warn('Error setting dark mode:', error);
@@ -326,6 +333,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   const value: SessionContextType = useMemo(() => ({
     user,
     profile,
+    themeMode,
     isDarkMode,
     conversationKey,
     currentConversationId,
@@ -333,7 +341,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     initialized,
     refreshProfile,
     fetchThemeMode,
-    setDarkMode,
+    setThemeMode,
     logout,
     setCurrentConversation,
     getConversationKey,
@@ -341,6 +349,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   }), [
     user,
     profile,
+    themeMode,
     isDarkMode,
     conversationKey,
     currentConversationId,
@@ -348,7 +357,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     initialized,
     refreshProfile,
     fetchThemeMode,
-    setDarkMode,
+    setThemeMode,
     logout,
     setCurrentConversation,
     getConversationKey,

@@ -43,6 +43,7 @@ trap 'kill "$LOGCAT_PID" 2>/dev/null' EXIT
 #                                  pick specific files from the device's gallery
 #   create-account-without-picutre-enable-biometric-authentication.yaml
 #                                  needs an enrolled fingerprint
+#   forgot-password.yaml           sends one more email (2 per hour) and changes the password
 #   signup-unconfirmed.yaml, delete-account.yaml
 #                                  register extra throwaway accounts
 FLOWS=(
@@ -58,7 +59,9 @@ FLOWS=(
   maestro/toggle-darkmode.yaml
   maestro/security-backup.yaml
   maestro/change-display-name.yaml
+  maestro/change-password-mismatch.yaml
   maestro/change-password.yaml
+  maestro/forgot-password-form.yaml
   maestro/offline-mode.yaml
 )
 

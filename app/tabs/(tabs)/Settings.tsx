@@ -22,7 +22,7 @@ import {
   AlertDialogBody,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
-import { Icon, CloseIcon, SunIcon, MoonIcon } from '@/components/ui/icon';
+import { Icon, CheckIcon, ChevronRightIcon, CloseIcon, SunIcon, MoonIcon } from '@/components/ui/icon';
 import { authAPI, profileAPI }  from '@/utility/messages';
 import {
   Actionsheet,
@@ -34,16 +34,17 @@ import {
   ActionsheetBackdrop,
 } from '@/components/ui/actionsheet';
 import { handleDeviceFilePath, storageAPIs, utilityFunction, filesAPI } from '@/utility/handleStorage';
-import { useSession } from '@/utility/session/SessionProvider';
+import { useSession, type ThemeMode } from '@/utility/session/SessionProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteAccountAndLocalData } from '@/utility/account/deleteAccount';
 import { Files } from '@/utility/types/supabse';
-import { Switch } from '@/components/ui/switch';
+import { SettingsRow } from '@/components/SettingsRow';
 import { automationLocatorsDataState } from '@/constants/automationLocatorsDataState';
 import { useConfirmIdentity } from '@/utility/auth/ConfirmIdentityProvider';
 import { verifyAccountPassword } from '@/utility/auth/verifyAccountPassword';
 import { newPasswordProblem } from '@/utility/auth/passwordPolicy';
 
+const THEME_LABELS: Record<ThemeMode, string> = { system: 'Default', light: 'Light', dark: 'Dark' };
 
 export default function Settings() {
   const router = useRouter();
@@ -60,12 +61,13 @@ export default function Settings() {
   
   const [activeDialog, setActiveDialog] = useState<'displayName' | 'password' | 'deleteAccount' | 'manageKeys' | null>(null);
   const [showActionsheet, setShowActionsheet] = useState(false);
+  const [showThemeSheet, setShowThemeSheet] = useState(false);
   
   const [loading, setLoading] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  const { user, profile, isDarkMode, setDarkMode, fetchThemeMode, refreshProfile, logout } = useSession();
+  const { user, profile, themeMode, isDarkMode, setThemeMode, refreshProfile, logout } = useSession();
   const { confirmIdentity } = useConfirmIdentity();
 
   /*
@@ -163,10 +165,7 @@ export default function Settings() {
         return;
       }
 
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setActiveDialog(null);
+      closeDialog();
       setSuccessMessage('Password updated successfully');
       setTimeout(() => setSuccessMessage(''), 3000);
     } catch (e) {
@@ -280,16 +279,12 @@ export default function Settings() {
     });
   }
 
-  //Toggle dark mode
-  const toggleDarkMode = async (toggle: boolean) => {
-    try {
-      const mode = toggle ? 'dark' : 'light';
-      await setDarkMode(mode);
-      // fetchThemeMode is optional as setDarkMode already updates context, but keep in sync
-      await fetchThemeMode();
-    } catch (error) {
-      console.log('Error on toggleDarkMode', error);
-    }
+  // Passwords typed so far don't wait in the dialog for the next time it opens.
+  const closeDialog = () => {
+    setActiveDialog(null);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
   };
 
  
@@ -305,113 +300,87 @@ export default function Settings() {
           </Box>
         )}
 
-        {/* Avatar Section */}
+        {/* Profile: photo (1/3) and display name (2/3) */}
         <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
-          <HStack className="justify-between items-center mb-2">
+          <HStack className="items-center">
+            <Box className="flex-1 items-start">
+              <Pressable
+                testID={automationLocatorsDataState.settingsScreen.avatarImage}
+                accessibilityRole="button"
+                accessibilityLabel="Change profile photo"
+                accessibilityHint="Take a photo or choose one from your album"
+                onPress={() => setShowActionsheet(true)}>
+                <Avatar size="xl">
+                  <AvatarFallbackText>{displayName}</AvatarFallbackText>
+                  <AvatarImage
+                    source={{
+                      uri: `${avatar}`,
+                    }}
+                  />
+                </Avatar>
+              </Pressable>
+            </Box>
             <Pressable
-              testID={automationLocatorsDataState.settingsScreen.avatarImage}
-              accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
-              onPress={() => setShowActionsheet(true)}>
-              <Avatar size="xl">
-                <AvatarFallbackText>{displayName}</AvatarFallbackText>
-                <AvatarImage
-                  source={{
-                    uri: `${avatar}`,
-                  }}
-                />
-              </Avatar>
-            </Pressable>
-            {loading ? <Spinner size="large" color="grey" />:<></>}
-          </HStack>
-        </Box>
-
-        {/* Security & Backup: keys, biometrics and app PIN live on their own screen */}
-        <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
-          <HStack className="justify-between items-center">
-            <VStack className="flex-1 pr-3">
-              <Text accessibilityRole="header" className="text-lg font-semibold">Security & Backup</Text>
-              <Text className="text-xs text-gray-600 dark:text-gray-400">Keys, biometrics and app PIN</Text>
-            </VStack>
-            <Button
-              testID={automationLocatorsDataState.settingsScreen.securityBackupButton}
-              accessibilityLabel="Open Security & Backup"
-              size="sm"
-              action="primary"
-              className="bg-blue-600"
-              onPress={() => router.push({pathname:'/tabs/managekeys/SecurityBackup'})}
-            >
-              <ButtonText className="text-white">Open</ButtonText>
-            </Button>
-          </HStack>
-        </Box>
-
-        {/* Dark mode Section */}
-        <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
-          <HStack className="justify-between items-center mb-2">
-            <VStack className="flex-1">
-              <Text accessibilityRole="header" className="text-lg font-semibold">Dark Mode: <Icon
-                /* gluestack's Icon prop type omits testID even though it reaches
-                   the native view. Spread, because JSX spreads are not excess
-                   property checked - keeps the automation locator on the icon
-                   itself rather than moving it to a wrapper. */
-                {...{ testID: isDarkMode === 'dark' ? automationLocatorsDataState.settingsScreen.assertDarkMode : automationLocatorsDataState.settingsScreen.assertLightMode }}
-                as={isDarkMode === 'dark' ? MoonIcon : SunIcon} className="mt-0.5 text-info-600" size="lg"/></Text>
-            </VStack>
-            <Switch
-              testID={automationLocatorsDataState.settingsScreen.darkModeSwitch}
-              accessibilityLabel="Dark mode"
-              size="lg"
-              trackColor={{ false: '#d4d4d4', true: '#525252' }}
-              thumbColor="#fafafa"
-              value={isDarkMode === 'dark'}
-              onValueChange={(data) => { toggleDarkMode(data) }}
-            />
-          </HStack>
-        </Box>
-        
-        {/* Display Name Section */}
-        <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border`}>
-          <HStack className="justify-between items-center mb-2">
-            <VStack className="flex-1">
-              <Text accessibilityRole="header" className={`text-xs uppercase font-bold mb-2`}>Display Name</Text>
-              <Text className={`text-lg font-semibold`}>{displayName || 'Not set'}</Text>
-            </VStack>
-            <Button
               testID={automationLocatorsDataState.settingsScreen.editDisplayNameButton}
-              accessibilityLabel="Edit display name"
-              size="sm"
-              action="primary"
-              className="bg-blue-600"
+              accessibilityRole="button"
+              accessibilityLabel="Display Name"
+              accessibilityValue={{ text: displayName || 'Not set' }}
+              accessibilityHint="Changes the name other people see"
+              className="min-h-12 flex-row items-center pl-3 active:opacity-70"
+              style={{ flex: 2 }}
               onPress={() => {
                 setDraftDisplayName(displayName);
                 setActiveDialog('displayName');
               }}
             >
-              <ButtonText className="text-white">Edit</ButtonText>
-            </Button>
+              <VStack className="flex-1 pr-3">
+                <Text className="text-xs text-gray-600 dark:text-gray-400">Display Name</Text>
+                <Text numberOfLines={2} className="text-lg font-semibold">{displayName || 'Not set'}</Text>
+              </VStack>
+              {loading
+                ? <Spinner size="small" color="grey" />
+                : <Icon as={ChevronRightIcon} size="md" className="text-gray-600 dark:text-gray-400" />}
+            </Pressable>
           </HStack>
         </Box>
 
-        {/* Password Section */}
-        <Box className={`mb-6 p-4 ${isDarkMode == "dark"? 'bg-black border-white':'bg-white border-gray-200'} rounded-lg border border-gray-200`}>
-          <HStack className="justify-between items-center">
-            <VStack>
-              <Text accessibilityRole="header" className={`text-xs  uppercase font-bold mb-2`}>Password</Text>
-              <Text accessibilityLabel="Hidden">••••••••</Text>
-            </VStack>
-            <Button
-              testID={automationLocatorsDataState.settingsScreen.changePasswordButton}
-              accessibilityLabel="Change password"
-              size="sm"
-              action="primary"
-              className="bg-blue-600"
-              onPress={() => setActiveDialog('password')}
-            >
-              <ButtonText className="text-white">Change</ButtonText>
-            </Button>
+        {/* Keys, biometrics and app PIN live on their own screen */}
+        <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.securityBackupButton}
+          title="Security & Backup"
+          description="Keys, biometrics and app PIN"
+          hint="Opens keys, biometrics and app PIN"
+          onPress={() => router.push({pathname:'/tabs/managekeys/SecurityBackup'})}
+        />
+
+        <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.darkModeButton}
+          title="Dark Mode"
+          value={THEME_LABELS[themeMode]}
+          hint="Choose default, light or dark"
+          onPress={() => setShowThemeSheet(true)}
+        >
+          <HStack className="items-center" space="sm">
+            <Text>{THEME_LABELS[themeMode]}</Text>
+            <Icon
+              /* gluestack's Icon prop type omits testID even though it reaches
+                 the native view. Spread, because JSX spreads are not excess
+                 property checked - keeps the automation locator on the icon
+                 itself rather than moving it to a wrapper. */
+              {...{ testID: isDarkMode === 'dark' ? automationLocatorsDataState.settingsScreen.assertDarkMode : automationLocatorsDataState.settingsScreen.assertLightMode }}
+              as={isDarkMode === 'dark' ? MoonIcon : SunIcon} className="text-info-600" size="md"/>
           </HStack>
-        </Box>
+        </SettingsRow>
+
+        <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.changePasswordButton}
+          title="Password"
+          value="Hidden"
+          hint="Changes your password"
+          onPress={() => setActiveDialog('password')}
+        >
+          <Text>••••••••</Text>
+        </SettingsRow>
         <Button
         testID={automationLocatorsDataState.settingsScreen.deleteAccountButton}
           size="lg"
@@ -448,7 +417,7 @@ export default function Settings() {
       </Box>
 
       {/* Unified Dialogs */}
-      <AlertDialog isOpen={activeDialog !== null} onClose={() => setActiveDialog(null)}>
+      <AlertDialog isOpen={activeDialog !== null} onClose={closeDialog}>
         <AlertDialogBackdrop />
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -458,7 +427,7 @@ export default function Settings() {
               {activeDialog === 'deleteAccount' && 'Delete account?'}
             </Heading>
             {activeDialog !== 'deleteAccount' && (
-              <AlertDialogCloseButton onPress={() => setActiveDialog(null)}>
+              <AlertDialogCloseButton onPress={closeDialog}>
                 <Icon as={CloseIcon} />
               </AlertDialogCloseButton>
             )}
@@ -522,7 +491,7 @@ export default function Settings() {
                   size="sm"
                   variant="outline"
                   action="secondary"
-                  onPress={() => setActiveDialog(null)}
+                  onPress={closeDialog}
                 >
                   <ButtonText>Cancel</ButtonText>
                 </Button>
@@ -543,7 +512,7 @@ export default function Settings() {
                   size="sm"
                   variant="outline"
                   action="secondary"
-                  onPress={() => setActiveDialog(null)}
+                  onPress={closeDialog}
                 >
                   <ButtonText>Cancel</ButtonText>
                 </Button>
@@ -563,7 +532,7 @@ export default function Settings() {
                 <Button
                   variant="outline"
                   action="secondary"
-                  onPress={() => setActiveDialog(null)}
+                  onPress={closeDialog}
                   size="sm"
                 >
                   <ButtonText>Cancel</ButtonText>
@@ -588,6 +557,35 @@ export default function Settings() {
           <ActionsheetItem onPress={pickImage}>
             <ActionsheetItemText>Select from album</ActionsheetItemText>
           </ActionsheetItem>
+        </ActionsheetContent>
+      </Actionsheet>
+
+      <Actionsheet isOpen={showThemeSheet} onClose={() => setShowThemeSheet(false)}>
+        <ActionsheetBackdrop />
+        <ActionsheetContent>
+          <ActionsheetDragIndicatorWrapper>
+            <ActionsheetDragIndicator />
+          </ActionsheetDragIndicatorWrapper>
+          {(Object.keys(THEME_LABELS) as ThemeMode[]).map((mode) => (
+            <ActionsheetItem
+              key={mode}
+              testID={`${automationLocatorsDataState.settingsScreen.themeOption}-${mode}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: themeMode === mode }}
+              accessibilityLabel={THEME_LABELS[mode]}
+              accessibilityHint={mode === 'system' ? "Follows your phone's setting" : undefined}
+              className="min-h-12"
+              onPress={() => {
+                setShowThemeSheet(false);
+                setThemeMode(mode);
+              }}
+            >
+              <ActionsheetItemText className="flex-1">
+                {mode === 'system' ? "Default (follows your phone)" : THEME_LABELS[mode]}
+              </ActionsheetItemText>
+              {themeMode === mode && <Icon as={CheckIcon} className="text-info-600" />}
+            </ActionsheetItem>
+          ))}
         </ActionsheetContent>
       </Actionsheet>
 

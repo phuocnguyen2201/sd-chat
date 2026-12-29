@@ -13,6 +13,7 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Register"
 
 - runFlow: subflows/login-with-fixture.yaml
+- runFlow: subflows/recover-if-needed.yaml
 # Sign-out keeps this device's biometric choice, but skip the prompt if it shows
 - runFlow:
     when:

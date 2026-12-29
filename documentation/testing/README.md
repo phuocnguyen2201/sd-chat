@@ -143,6 +143,22 @@ A field takes its name from `aria-label`, then `accessibilityLabel`, then the pl
 - The name in the header opens Chat Info.
 - Photo, emoji and file fold into "Access media" while typing and come back when it is pressed. Picking an emoji doesn't fold them. Send is always there.
 
+### `components/__tests__/settings.test.tsx`: Settings and Security & Backup
+- Each row is one button with its name, value and hint, and the old Open / Edit / Change buttons and the switch are gone.
+- Dark Mode opens three options with the current one checked.
+- The password changes only after the current one is checked, and typed passwords are cleared when the dialog closes.
+
+### `components/__tests__/forgotPassword.test.tsx`: the Forgot Password screen
+Goes from the email to the login screen, checks what was typed before the code is used, and stays on the step that failed.
+
+### `auth/__tests__/passwordReset.test.ts`: resetting a password
+- The client saves no session. A wrong code never touches the password, and a refused password can be retried without a second code.
+- An email limit, which only accounts that exist can hit, isn't shown. Being offline is.
+- Every session is signed out at the end.
+
+### `session/__tests__/ThemeMode.test.tsx`: theme
+Default follows the phone, Light and Dark don't, and the choice is kept for the next launch.
+
 ### `utility/__tests__/emojiSearch.test.ts`: emoji search
 Name matches come before keyword matches, words match from their start in any order, and the number of results is limited.
 
@@ -177,9 +193,17 @@ Each run:
 
 The chat flows need two seeded users in the database, **"Android Simulator"** and **"Testing"**. `search-bar` finds the first and checks that the second disappears.
 
-**Run in CI, in this order:** `send-messages`, `send-reaction`, `close-reaction-panel`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password`, `offline-mode`.
+**Run in CI, in this order:** `send-messages`, `send-reaction`, `close-reaction-panel`, `edit-message`, `forward-message`, `forward-cancel-then-send`, `delete-message`, `interactive-users`, `search-bar`, `toggle-darkmode`, `security-backup`, `change-display-name`, `change-password-mismatch`, `change-password`, `forgot-password-form`, `offline-mode`.
+
+**`change-password`** changes to another password and back, because Supabase refuses the current one. If it stops halfway, the account's password is `MAESTRO_PASSWORD` followed by `-2`.
 
 **`offline-mode`** turns on airplane mode, restarts the app, and checks that the chat list and a saved message show, and that a message that can't be sent stays in the input. Back online, it sends that same text. It runs last and always turns airplane mode off, even when it fails. Android only: Maestro can't set airplane mode on iOS. It passes on an emulator with a dev build but hasn't run in CI yet.
+
+**`search-bar`** can't pass when signed in as "Testing": your own account isn't in your chat list.
+
+**`sign-out`** recovers the key from the backup with `MAESTRO_PHRASE` if the device has none.
+
+**Dev builds:** `launchApp` opens the Expo launcher, not the app. Flows need a release APK, or open `starterkitexpo://expo-development-client/?url=…` first.
 
 **Text to match:** on iOS an accessibility label replaces the visible text, and a message includes its sender ("You: Testing message"). Prefer a `testID`. While a dialog is open, the screen behind it is hidden from iOS flows. On Android, Maestro still lists it; `uiautomator dump --compressed` shows what TalkBack can reach.
 
@@ -190,8 +214,9 @@ The chat flows need two seeded users in the database, **"Android Simulator"** an
 | `login`, `login-ios` | Need a dev-client build and an account whose keys are already on the device |
 | `send-images`, `send-files`, `create-account-with-picture` | Pick specific files from the device gallery |
 | `create-account-without-picutre-enable-biometric-authentication` | Needs an enrolled fingerprint |
+| `forgot-password` | Sends one more email (2 per hour) and changes the password. Needs the new email template and `MAESTRO_NEW_PASSWORD` |
 | `signup-unconfirmed`, `delete-account` | Create extra temporary accounts |
-| `backup-key`, `recover-key-from-backup`, `pairing-code-verify`, `pairing-code-cancel`, `pairing-code-lockout`, `create-group-chat`, `rename-group-chat`, `delete-chat`, `change-password-mismatch`, `login-errors`, `sign-out` | Not added to `run-maestro.sh` yet |
+| `backup-key`, `recover-key-from-backup`, `pairing-code-verify`, `pairing-code-cancel`, `pairing-code-lockout`, `create-group-chat`, `rename-group-chat`, `delete-chat`, `login-errors`, `sign-out` | Not added to `run-maestro.sh` yet |
 
 Results (JUnit XML, screenshots, `logcat.txt`) are written to `maestro-results/`. CI uploads that folder as the `maestro-results` artifact.
 

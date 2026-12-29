@@ -1,15 +1,30 @@
 appId: com.phuocng23000.sdchat
 ---
+# Covers: Settings -> Dark Mode opens a sheet with Default / Light / Dark.
+# Default follows the phone, so the flow ends on it without checking the icon.
 - launchApp
 
 - assertVisible: "Settings"
 - tapOn: "Settings"
 - assertVisible: "Security & Backup"
-- assertVisible: "Dark Mode.*"
+- tapOn: { id: "dark-mode-button" }
+- assertVisible: "Default \\(follows your phone\\)"
+- tapOn: { id: "theme-option-light" }
 - assertVisible: { id: "assert-light-mode" }
-- takeScreenshot: "value"
-- tapOn: { id: "dark-mode-switch" }
+- tapOn: { id: "dark-mode-button" }
+- tapOn: { id: "theme-option-dark" }
 - assertVisible: { id: "assert-dark-mode" }
-- takeScreenshot: "value"
-- tapOn: { id: "dark-mode-switch" }
-- assertVisible: { id: "assert-light-mode" }
+
+# The choice survives a restart
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Chat.*"
+    timeout: 50000
+- tapOn: "Settings"
+- assertVisible: { id: "assert-dark-mode" }
+
+- tapOn: { id: "dark-mode-button" }
+- tapOn: { id: "theme-option-system" }
+- assertNotVisible: "Default \\(follows your phone\\)"
+- assertVisible: "Default"

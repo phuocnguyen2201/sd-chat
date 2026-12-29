@@ -7,7 +7,7 @@ import { StatusText } from '@/components/StatusText';
 import { announce } from '@/utility/announce';
 import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
 import { Button, ButtonText } from '@/components/ui/button';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { FormControl } from '@/components/ui/form-control';
 import { VStack } from '@/components/ui/vstack';
 import { Heading } from '@/components/ui/heading';
@@ -45,7 +45,9 @@ const SIGN_UP_SENT_MESSAGE =
  */
 export default function Login() {
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState<string>('');
+  // Set when coming back from Forgot Password.
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState<string>(params.email ?? '');
   const [password, setPassword] = useState<string>('');
   const [message, setMessageText] = useState<string>('');
   const [showPassword, setShowPassword] = useState(false);
@@ -62,7 +64,7 @@ export default function Login() {
   // user asks for it with "Sign in to another account" / "Create account".
   const [accounts, setAccounts] = useState<AccountCard[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(!!params.email);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   // The card whose session is gone: the password box, email filled in.
   const [passwordFor, setPasswordFor] = useState<AccountCard | null>(null);
@@ -169,6 +171,11 @@ export default function Login() {
       setBusyUserId(null);
       loadAccounts();
     }
+  };
+
+  const openForgotPassword = (forEmail: string) => {
+    setPasswordFor(null);
+    router.push({ pathname: '/ForgotPassword', params: { email: forEmail } });
   };
 
   const submitCardPassword = async () => {
@@ -447,6 +454,15 @@ export default function Login() {
                 >
                   <ButtonText>{isLoading ? 'Loading...' : 'Login'}</ButtonText>
                 </Button>
+                <Pressable
+                  testID={automationLocatorsDataState.loginScreen.forgotPasswordLink}
+                  accessibilityRole="button"
+                  accessibilityHint="Sends a code to your email to set a new password"
+                  onPress={() => openForgotPassword(email.trim())}
+                  className="min-h-12 items-center justify-center"
+                >
+                  <Text className="text-typography-100 font-semibold">Forgot password?</Text>
+                </Pressable>
               </VStack>
               <Divider className="my-0.5 mb-4" />
               <VStack>
@@ -512,6 +528,15 @@ export default function Login() {
                   />
                 </Input>
                 {cardError !== '' && <StatusText message={cardError} className="text-sm text-red-700 dark:text-red-400" />}
+                <Pressable
+                  testID={automationLocatorsDataState.loginScreen.accountForgotPasswordLink}
+                  accessibilityRole="button"
+                  accessibilityHint="Sends a code to your email to set a new password"
+                  onPress={() => openForgotPassword(passwordFor?.email ?? '')}
+                  className="min-h-12 items-center justify-center"
+                >
+                  <Text className="font-semibold">Forgot password?</Text>
+                </Pressable>
                 <VStack className="mt-0 flex-row justify-end" style={{ gap: 8 }}>
                   <Button variant="outline" action="secondary" size="sm" onPress={() => setPasswordFor(null)}>
                     <ButtonText>Cancel</ButtonText>

@@ -71,7 +71,7 @@ Tests: `components/__tests__/inputAccessibility.test.tsx`.
 |---|---|---|---|
 | H2 | Buttons with no name | "Close", "Close photo". "Edit chat" was later replaced by the chat's name in the header, a button with a hint | Seen; photo viewer code |
 | H3 | Avatar read as initials | "Change profile photo", "Change group photo", "Change photo" | Seen; Complete Profile code |
-| H4 | Dark Mode switch had no name | "Dark mode" | Seen |
+| H4 | Dark Mode switch had no name | "Dark mode". Later replaced by a "Dark Mode" row that opens a sheet of three radio buttons | Seen; speech needs a phone |
 | H5 | Recipients selected by colour only | `RecipientOption`: checkbox role, checked state, check mark | Seen, test |
 | H6 | New Group and Forward not modal | RN `Modal`, hidden backdrop, title is a heading, Android Back closes them | Seen |
 | H7 | Nothing was announced | `StatusText` for errors and success, `announce()` for messages sent, edited, deleted and received in the open chat. A received message is said after its signature check, with the warning if it fails | Test for `StatusText`; speech needs a phone |
@@ -86,7 +86,7 @@ Tests: `components/__tests__/inputAccessibility.test.tsx`.
 | M6 | Reaction popover | No longer a button for screen readers, the label has the name. Also fixed: opening one reaction opened every reaction on the message | Code |
 | M7 | Missing button roles | Added | Seen on most screens |
 | M8 | Screen behind dialogs reachable | Hidden while a dialog or sheet is open, and focus moves to the dialog's title. Not `useRNModal`: iOS can't open the PIN prompt while another native modal is closing | Seen on both, test; focus needs a phone |
-| L1 | Vague buttons | "Edit display name", "Change password", "Open Security & Backup" | Seen |
+| L1 | Vague buttons | Later replaced: each setting is one button with its name, value and a hint (`SettingsRow`) | Seen, test |
 | L2 | "Notification" / "Okay" | "Delete message?", "Delete account?" with "Delete" | Seen |
 | L3 | Titles not headings | Header role | Code |
 | L4 | Page dots | "Page 1 of 2" | Code |
@@ -102,6 +102,7 @@ Tests: `components/__tests__/inputAccessibility.test.tsx`.
 ### For new screens
 - Errors and success lines: `<StatusText message="..." />`. Anything not on screen: `announce("...")`.
 - Dialogs: `AlertDialog` and `Actionsheet` already hide the screen behind them. Other custom panels should be an RN `Modal`.
+- A setting is a `SettingsRow`: the whole card is one button. Put what it does in `hint`, not in a second button.
 - Text colours: `text-gray-600 dark:text-gray-400`, `text-red-700 dark:text-red-400`. Buttons: `bg-blue-600` or `bg-red-600` with `text-white`.
 
 ## Maestro
@@ -128,5 +129,7 @@ About 15 minutes per phone. Turn on VoiceOver (Settings > Accessibility > VoiceO
 | Send and receive a message with the chat open | "Message sent"; then "Name: text" is spoken once |
 | Create a group | Each person is a checkbox, checked or not; the screen behind can't be reached |
 | Share Keys, then Receive Keys on another device | Code is read digit by digit; "10 seconds left" and the expiry are spoken; is 30 s enough? (M3) |
+| Swipe through Settings | "Dark Mode, Default, button", then the hint. The same for every row |
+| Open Dark Mode | Three radio buttons, the current one checked; the screen behind can't be reached |
 | Open Change Password and swipe past "Update" | Focus starts on the title and stays in the dialog |
 | Set the largest text size and go through the app | Text is not cut off and every screen scrolls (only login was checked) |

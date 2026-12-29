@@ -1,5 +1,13 @@
 # In Progress / Open Items
 
+## Settings, theme, forgot password (2026-12-29): code done, not committed
+1. **Manual, before release:** the "Reset password" email template in the Supabase dashboard (`need-action.md`). Until then the email has a link and no code, so Forgot password can't be finished.
+2. Then run `maestro/forgot-password.yaml` (mail.tm account). Also not run: the new `change-password.yaml` (it changes the account's password and back), `change-display-name`, `open-manage-keys` and the flows using it, the key-recovery branch in `sign-out.yaml`.
+3. The app crashed natively once while starting the dev build (React Native `MountingCoordinator::pullTransaction`). Not seen again in 24 more launches during the regression. Cause unknown; watch for it.
+4. Not checked: iOS, and TalkBack/VoiceOver speech for the new rows and sheet.
+5. Triage the mobile security research in `security-scan.md`.
+6. Key recovery screen, "Sign in to a different account": opening the login screen and Back were checked on the Android emulator. Finishing the sign-in as another account from there was not, nor the edited `recover-key-from-backup.yaml`.
+
 ## Chat reading order and media buttons (2026-12-28): code done, not committed
 1. Check with VoiceOver on an iPhone: same order, opens on the newest message, stays there when the keyboard opens and when a message arrives.
 2. With TalkBack or VoiceOver: press "Access media" while there is text; focus should land on "Send a photo". Also open Message options on the top message.

@@ -32,6 +32,7 @@ appId: com.phuocng23000.sdchat
 # Signed out: the card asks for the password
 - tapOn: { id: "remembered-account-card-${MAESTRO_EMAIL}" }
 - assertVisible: "Your session ended.*"
+- assertVisible: { id: "account-forgot-password-link" }
 - tapOn: { id: "account-password-input" }
 - inputText: ${MAESTRO_PASSWORD}
 - tapOn: { id: "account-password-submit" }

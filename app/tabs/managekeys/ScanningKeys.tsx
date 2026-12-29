@@ -15,6 +15,7 @@ import {
   AlertDialogCloseButton,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
+import { Divider } from '@/components/ui/divider';
 import { Heading } from '@/components/ui/heading';
 import { Icon, CloseIcon } from '@/components/ui/icon';
 import { MessageEncryption } from '@/utility/securedMessage/secured';
@@ -219,26 +220,26 @@ export default function ScanningKeys() {
                     <>
                         {pairingKey ? (
                             <>
-                                <Text className="mb-4 text-center">
+                                <Text className="mb-4 text-center text-lg">
                                     On your other device, tap &quot;Share Keys&quot; and scan the code it shows.
                                 </Text>
                                 <QrScannerView active={phase === 'scan'} onScanned={onScannedCode} />
-                                <Text className="mt-4 text-center text-sm">
-                                    Pairing check: <Text className="font-bold">{pairingCheck}</Text>
+                                <Text className="mt-4 text-center text-lg">
+                                    Pairing check: <Text className="text-lg font-bold">{pairingCheck}</Text>
                                 </Text>
-                                <Text className="mt-1 text-center text-xs text-gray-600 dark:text-gray-400">
+                                <Text className="mt-1 text-center text-base text-gray-600 dark:text-gray-400">
                                     The other device shows the same check under its code.
                                 </Text>
                             </>
                         ) : (
                             <>
-                                <Text className="mb-4 text-center">
+                                <Text className="mb-4 text-center text-lg">
                                     Enter the pairing code from your other device first. The key code it shows can only be opened by the device that entered it.
                                 </Text>
                                 <Button
                                     action="primary"
-                                    size="md"
-                                    className="bg-blue-600"
+                                    size="lg"
+                                    className="w-full bg-blue-600"
                                     // push, not replace: keeps this screen underneath so
                                     // EnterPairingCode gets a header back button to it.
                                     onPress={() =>
@@ -253,14 +254,16 @@ export default function ScanningKeys() {
                             </>
                         )}
 
-                        <Box className="mt-8 w-full items-center">
-                            <Text className="mb-3 text-center text-xs text-gray-600 dark:text-gray-400">
+                        <Divider className="my-6" />
+                        <Box className="w-full items-center">
+                            <Text className="mb-3 text-center text-base text-gray-600 dark:text-gray-400">
                                 No other device to scan from?
                             </Text>
                             <Button
                                 action="primary"
                                 variant="outline"
-                                size="sm"
+                                size="lg"
+                                className="w-full"
                                 onPress={() => router.push('/tabs/managekeys/RecoverKey')}
                             >
                                 <ButtonText>Recover from backup</ButtonText>
@@ -268,15 +271,33 @@ export default function ScanningKeys() {
                         </Box>
 
                         {isRecovery && (
-                            <Box className="mt-8 w-full items-center">
-                                <Text className="mb-3 text-center text-xs text-gray-600 dark:text-gray-400">
+                            <Box className="w-full items-center">
+                                <Divider className="my-6" />
+                                <Text className="mb-3 text-center text-base text-gray-600 dark:text-gray-400">
+                                    Want to use another account for now?
+                                </Text>
+                                {/* push, as Settings' Switch Account does: Back returns here. */}
+                                <Button
+                                    action="primary"
+                                    variant="outline"
+                                    size="lg"
+                                    className="w-full"
+                                    accessibilityHint="Opens the sign-in screen. This account is not deleted."
+                                    onPress={() => router.push('/login')}
+                                >
+                                    <ButtonText>Sign in to a different account</ButtonText>
+                                </Button>
+
+                                <Divider className="my-6" />
+                                <Text className="mb-3 text-center text-base text-gray-600 dark:text-gray-400">
                                     No backup either? This account&apos;s messages cannot be
                                     recovered without its key.
                                 </Text>
                                 <Button
                                     action="negative"
                                     variant="outline"
-                                    size="sm"
+                                    size="lg"
+                                    className="w-full"
                                     onPress={() => setShowDeleteDialog(true)}
                                 >
                                     <ButtonText>Delete this account</ButtonText>
