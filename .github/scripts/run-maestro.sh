@@ -6,23 +6,39 @@
 # Requires SUPABASE_URL and SUPABASE_KEY (publishable) in the environment.
 set -uo pipefail
 
-# Sign-up needs a confirmed email, so the run's account is a throwaway mail.tm
-# inbox that maestro/scripts/confirm-email.js can read. Created here, not in a
-# flow, because every flow is its own `maestro test` call and needs the address.
-MAILTM=https://api.mail.tm
-MAILTM_DOMAIN=$(curl -fsS "$MAILTM/domains" | jq -er '.["hydra:member"][0].domain') || {
-  echo "::error::mail.tm is down or has no domains right now; cannot create a confirmable test account."
+# Sign-up needs a confirmed email, so the run's account is a throwaway inbox
+# that maestro/scripts/confirm-email.js can read. Created here, not in a flow,
+# because every flow is its own `maestro test` call and needs the address.
+# mail.tm first (free, no quota), then testmail.app (100 emails a month).
+ACCOUNT="sdchat-ci-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-0}-$RANDOM"
+
+mailtm_inbox() {
+  local api=https://api.mail.tm domain
+  domain=$(curl -fsS --max-time 20 "$api/domains" | jq -er '.["hydra:member"][0].domain') || return 1
+  EMAIL="$ACCOUNT@$domain"
+  INBOX_PASSWORD=$(openssl rand -hex 16)
+  curl -fsS --max-time 20 -X POST "$api/accounts" -H 'Content-Type: application/json' \
+    -d "{\"address\":\"$EMAIL\",\"password\":\"$INBOX_PASSWORD\"}" > /dev/null
+}
+
+# Any tag is an inbox here, so nothing to create; the API key is what reads it.
+testmail_inbox() {
+  [[ -n "${TESTMAIL_NAMESPACE:-}" && -n "${TESTMAIL_API_KEY:-}" ]] || {
+    echo "::warning::TESTMAIL_NAMESPACE / TESTMAIL_API_KEY are not set; cannot use testmail.app."
+    return 1
+  }
+  curl -fsS --max-time 20 "https://api.testmail.app/api/json?apikey=$TESTMAIL_API_KEY&namespace=$TESTMAIL_NAMESPACE&limit=1" \
+    | jq -e '.result == "success"' > /dev/null || return 1
+  EMAIL="$TESTMAIL_NAMESPACE.$ACCOUNT@inbox.testmail.app"
+  INBOX_PASSWORD=$TESTMAIL_API_KEY
+}
+
+mailtm_inbox || { echo "mail.tm is not available, trying testmail.app"; testmail_inbox; } || {
+  echo "::error::Neither mail.tm nor testmail.app is available; cannot create a confirmable test account."
   exit 1
 }
-EMAIL="sdchat-ci-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-0}-$RANDOM@$MAILTM_DOMAIN"
-INBOX_PASSWORD=$(openssl rand -hex 16)
 # Random, because sign-up refuses passwords from known breaches (security #14).
 PASSWORD="Aa1-$(openssl rand -hex 12)"
-curl -fsS -X POST "$MAILTM/accounts" -H 'Content-Type: application/json' \
-  -d "{\"address\":\"$EMAIL\",\"password\":\"$INBOX_PASSWORD\"}" > /dev/null || {
-  echo "::error::Could not create mail.tm inbox $EMAIL."
-  exit 1
-}
 echo "CI account: $EMAIL"
 
 OUT=maestro-results
@@ -43,7 +59,7 @@ trap 'kill "$LOGCAT_PID" 2>/dev/null' EXIT
 #                                  pick specific files from the device's gallery
 #   create-account-without-picutre-enable-biometric-authentication.yaml
 #                                  needs an enrolled fingerprint
-#   forgot-password.yaml           sends one more email (2 per hour) and changes the password
+#   forgot-password.yaml           sends one more email and changes the password
 #   signup-unconfirmed.yaml, delete-account.yaml
 #                                  register extra throwaway accounts
 FLOWS=(

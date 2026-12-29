@@ -10,7 +10,7 @@ tags:
 # through.
 #
 # Needs: MAESTRO_PASSWORD, MAESTRO_SUPABASE_URL, MAESTRO_SUPABASE_KEY.
-# Registers a throwaway mail.tm account; never the shared fixture.
+# Registers a throwaway account (scripts/create-inbox.js); never the shared fixture.
 - launchApp:
     clearState: true
 - runFlow: subflows/show-login-form.yaml
@@ -30,7 +30,7 @@ tags:
 - extendedWaitUntil:
     visible: "(?i).*(Registration received!|rate limit).*"
     timeout: 20000
-# Supabase's 2-per-hour email limit: fail with a clear note, not a timeout.
+# Supabase's hourly email limit: fail with a clear note, not a timeout.
 - runFlow:
     when:
       visible: "(?i).*rate limit.*"

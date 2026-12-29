@@ -10,7 +10,7 @@ appId: com.phuocng23000.sdchat
 - assertVisible: "Email"
 - assertVisible: "Password"
 
-# Register with a fresh mail.tm inbox, confirm the email, log in
+# Register with a fresh inbox, confirm the email, log in
 - runFlow: subflows/new-inbox-register-and-confirm.yaml
 
 # Complete profile (display name only, no avatar)

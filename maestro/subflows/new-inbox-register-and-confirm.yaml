@@ -1,7 +1,9 @@
 appId: com.phuocng23000.sdchat
 ---
-# Local flows: make a fresh mail.tm inbox, then register-and-confirm with it.
-# Needs: MAESTRO_PASSWORD, MAESTRO_SUPABASE_URL, MAESTRO_SUPABASE_KEY.
+# Local flows: make a fresh inbox (mail.tm, else testmail.app), then
+# register-and-confirm with it.
+# Needs: MAESTRO_PASSWORD, MAESTRO_SUPABASE_URL, MAESTRO_SUPABASE_KEY, and for
+# testmail.app MAESTRO_TESTMAIL_NAMESPACE, MAESTRO_TESTMAIL_API_KEY.
 - runScript: ../scripts/create-inbox.js
 - runFlow:
     file: register-and-confirm.yaml

@@ -182,11 +182,15 @@ Runs against a real SQLite database (`node:sqlite`), so it needs Node 22.13 or n
 - Doesn't fetch a chat that is up to date, or one whose key changed.
 - Stops at the first failure and works again next time.
 
+### `maestro/scripts/__tests__/inbox.test.js`: test inboxes
+- mail.tm is used when it has a domain, testmail.app when it doesn't, and the error says why when neither works.
+- The confirmation link and the reset code are read from both kinds of inbox.
+
 ## End-to-end tests (Maestro)
 Flows live in `maestro/`. `.github/scripts/run-maestro.sh` runs them in a fixed order against the release APK. The flows share state (the signed-in account and the open chat), so the order matters.
 
 Each run:
-1. Creates a temporary mail.tm inbox so the sign-up confirmation email can be read.
+1. Picks an inbox so the sign-up confirmation email can be read: mail.tm if it has a domain, otherwise testmail.app (free plan: 100 emails a month). testmail.app needs the GitHub secrets `TESTMAIL_NAMESPACE` and `TESTMAIL_API_KEY`; local flows take them as `-e MAESTRO_TESTMAIL_NAMESPACE=… -e MAESTRO_TESTMAIL_API_KEY=…`. CI removes the key from the results before uploading them.
 2. Signs up with `maestro/ci/setup-account.yaml`.
 3. Runs the flows below. Every flow runs even if an earlier one fails.
 4. Always deletes the account with `maestro/ci/teardown-account.yaml`.
@@ -214,7 +218,7 @@ The chat flows need two seeded users in the database, **"Android Simulator"** an
 | `login`, `login-ios` | Need a dev-client build and an account whose keys are already on the device |
 | `send-images`, `send-files`, `create-account-with-picture` | Pick specific files from the device gallery |
 | `create-account-without-picutre-enable-biometric-authentication` | Needs an enrolled fingerprint |
-| `forgot-password` | Sends one more email (2 per hour) and changes the password. Needs the new email template and `MAESTRO_NEW_PASSWORD` |
+| `forgot-password` | Sends one more email and changes the password. Needs the new email template and `MAESTRO_NEW_PASSWORD` |
 | `signup-unconfirmed`, `delete-account` | Create extra temporary accounts |
 | `backup-key`, `recover-key-from-backup`, `pairing-code-verify`, `pairing-code-cancel`, `pairing-code-lockout`, `create-group-chat`, `rename-group-chat`, `delete-chat`, `login-errors`, `sign-out` | Not added to `run-maestro.sh` yet |
 

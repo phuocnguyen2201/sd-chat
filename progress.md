@@ -1,5 +1,10 @@
 # Progress Log
 
+## 2026-12-29: second test inbox for CI
+- `run-maestro.sh` and `maestro/scripts/create-inbox.js` try mail.tm first and use testmail.app when it is down or has no domains. `confirm-email.js` and `reset-code.js` read both.
+- The workflow removes the testmail.app key from the results before upload, because the repo is public.
+- New test `maestro/scripts/__tests__/inbox.test.js` (6 tests). Not committed.
+
 ## 2026-12-29: Settings rows, theme options, forgot password
 - Settings and Security & Backup: each card is now one button (`components/SettingsRow.tsx`); Open / Edit / Change / Manage buttons are gone. Screen readers get name, value and a hint. Delete Account, Switch Account and Sign Out are unchanged.
 - Settings: the photo card is split 1/3 photo, 2/3 display name (tap to edit); the separate Display Name row is gone.

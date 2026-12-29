@@ -30,7 +30,7 @@
 6. No runtime numbers (FPS, RAM, start time): Flashlight needs a release build. CryptoBench has not been run on a phone.
 
 ## Maestro (2026-12-27): flows fixed, CI still red
-1. CI cannot sign up: mail.tm returned no domains. Pick a replacement (a permanent confirmed CI account, or the Supabase admin API with a service key as a CI secret), then run `maestro-e2e.yml`.
+1. CI sign-up: falls back to testmail.app when mail.tm has no domains (the last 4 runs stopped there, before any app test). Waiting for the GitHub secrets `TESTMAIL_NAMESPACE` and `TESTMAIL_API_KEY`, then run `maestro-e2e.yml`. Not yet tried with a real testmail.app key.
 2. Not run on a device after the edits: sign-out, change-password, login. Also not run: login-ios, login-errors, change-display-name, backup-key, recover-key-from-backup, remembered-account, pairing-*, account creation and deletion, send-images, send-files.
 3. The flows need "Android Simulator" and "Testing" in the first 15 of the users bar (sorted by username). Past 15 users they can drop out.
 4. On a dev build, drag Expo's floating Tools button off the "+" first.

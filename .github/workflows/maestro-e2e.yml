@@ -205,12 +205,15 @@ jobs:
 
       - name: Run Maestro on emulator
         uses: reactivecircus/android-emulator-runner@v2
-        # The account's email is a mail.tm inbox made by run-maestro.sh, so the
-        # sign-up confirmation email can be read (example.com would bounce).
+        # The account's email is a mail.tm or testmail.app inbox picked by
+        # run-maestro.sh, so the sign-up confirmation email can be read
+        # (example.com would bounce).
         env:
           SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           # Must be the publishable key (sb_publishable_...), same as the app build.
           SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+          TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
+          TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
         with:
           api-level: 34
           target: google_apis
@@ -222,8 +225,20 @@ jobs:
             adb install -r apk/app-release.apk
             bash .github/scripts/run-maestro.sh
 
-      - name: Upload Maestro results
+      # Maestro writes flow variables into its reports, and anyone can download
+      # the artifacts of a public repo. No upload if this fails.
+      - name: Remove the testmail.app key from the results
+        id: scrub
         if: always()
+        env:
+          TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
+        run: |
+          if [ -n "$TESTMAIL_API_KEY" ] && [ -d maestro-results ]; then
+            find maestro-results -type f -exec sed -i "s/$TESTMAIL_API_KEY/***/g" {} +
+          fi
+
+      - name: Upload Maestro results
+        if: always() && steps.scrub.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: maestro-results

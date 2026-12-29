@@ -6,7 +6,7 @@ appId: com.phuocng23000.sdchat
 # Same steps as delete-account.yaml's registration half.
 - launchApp:
     clearState: true
-# ${MAESTRO_EMAIL} is a mail.tm inbox run-maestro.sh created for this run, so
+# ${MAESTRO_EMAIL} is an inbox run-maestro.sh picked for this run, so
 # the confirmation email can be read and the account confirmed.
 - runFlow:
     file: ../subflows/register-and-confirm.yaml

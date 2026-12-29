@@ -1,9 +1,14 @@
 # Needs action (manual steps, in order)
 
+## CI test inbox (2026-12-29)
+1. Sign up at testmail.app and copy the namespace and API key.
+2. GitHub → Settings → Secrets and variables → Actions: add `TESTMAIL_NAMESPACE` and `TESTMAIL_API_KEY`.
+3. Push, then check the "Maestro E2E (Android)" run.
+
 ## Forgot password (2026-12-29): needed before release
 1. **Dashboard → Authentication → Email Templates → Reset password:** subject `Your SD Chat password reset code`, body from `supabase/templates/recovery.html`. It must contain `{{ .Token }}` and no link.
 2. **Dashboard → Authentication → Email:** set the OTP length to 8 (the app accepts 6 to 10).
-3. **Check that custom SMTP is set up.** Supabase's built-in mailer sends about 2 emails an hour for the whole project, sign-ups included.
+3. ~~Set up custom SMTP.~~ Done (reported by the user, 2026-12-29). The email limit is now the one in Dashboard → Authentication → Rate Limits.
 4. Then reset a test account's password in the app.
 
 ## #9 and #12 (2026-10-09): written and tested, not applied to the live project

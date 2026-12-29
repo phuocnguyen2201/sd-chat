@@ -23,4 +23,4 @@ The "Reset password" email template must be [`supabase/templates/recovery.html`]
 
 ## Tests
 - Jest: `utility/auth/__tests__/passwordReset.test.ts`, `components/__tests__/forgotPassword.test.tsx`
-- Maestro: `forgot-password-form.yaml` (sends nothing), `forgot-password.yaml` (whole flow, needs a mail.tm account)
+- Maestro: `forgot-password-form.yaml` (sends nothing), `forgot-password.yaml` (whole flow, needs a mail.tm or testmail.app account)
