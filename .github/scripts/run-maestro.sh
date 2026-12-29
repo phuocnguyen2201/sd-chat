@@ -44,6 +44,11 @@ echo "CI account: $EMAIL"
 OUT=maestro-results
 mkdir -p "$OUT"
 
+# System popups ("Pixel Launcher isn't responding") cover the app on a slow
+# runner. Stop new ones and close any already open; the log still has them.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+
 # Keep the device log: a release build shows no red screen, so crashes and
 # JS errors ("AndroidRuntime", "ReactNativeJS") only show up here.
 adb logcat -c

@@ -3,7 +3,8 @@
 ## 2026-12-29: second test inbox for CI
 - `run-maestro.sh` and `maestro/scripts/create-inbox.js` try mail.tm first and use testmail.app when it is down or has no domains. `confirm-email.js` and `reset-code.js` read both.
 - The workflow removes the testmail.app key from the results before upload, because the repo is public.
-- New test `maestro/scripts/__tests__/inbox.test.js` (6 tests). Not committed.
+- New test `maestro/scripts/__tests__/inbox.test.js` (6 tests).
+- First CI run with it (52613972771): testmail.app was picked and its key was removed from the results. Account setup then failed because Android's "Pixel Launcher isn't responding" popup covered the login screen. `run-maestro.sh` now hides those popups (not committed).
 
 ## 2026-12-29: Settings rows, theme options, forgot password
 - Settings and Security & Backup: each card is now one button (`components/SettingsRow.tsx`); Open / Edit / Change / Manage buttons are gone. Screen readers get name, value and a hint. Delete Account, Switch Account and Sign Out are unchanged.
