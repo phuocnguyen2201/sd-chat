@@ -808,7 +808,7 @@ export const realtimeAPI = {
   subscribeToConversations(
     userId: string,
     callback: (conversation: Conversation) => void,
-    onConversationUpdated?: (row: Pick<Conversation, 'id' | 'name' | 'avatar_url' | 'is_group'>) => void,
+    onConversationUpdated?: (row: Pick<Conversation, 'id' | 'name' | 'avatar_url' | 'is_group' | 'peer_deleted_at'>) => void,
     onConnectionChange?: (connected: boolean) => void
   ) {
     return supabase
@@ -850,6 +850,7 @@ export const realtimeAPI = {
             name: row.name,
             avatar_url: row.avatar_url,
             is_group: row.is_group,
+            peer_deleted_at: row.peer_deleted_at,
           })
         }
       )

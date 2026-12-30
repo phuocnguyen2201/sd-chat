@@ -354,6 +354,14 @@ export default function Settings() {
         />
 
         <SettingsRow
+          testID={automationLocatorsDataState.settingsScreen.archivedChatsButton}
+          title="Archived chats"
+          description="Chats with deleted accounts"
+          hint="Opens chats with deleted accounts"
+          onPress={() => router.push('/tabs/ArchivedChats')}
+        />
+
+        <SettingsRow
           testID={automationLocatorsDataState.settingsScreen.darkModeButton}
           title="Dark Mode"
           value={THEME_LABELS[themeMode]}

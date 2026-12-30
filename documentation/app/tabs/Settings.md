@@ -22,6 +22,7 @@ Each setting is a `SettingsRow` ([`components/SettingsRow.tsx`](../../../compone
 | Row | testID | Value | Opens |
 |---|---|---|---|
 | Security & Backup | `security-backup-button` | | [`SecurityBackup`](managekeys/SecurityBackup.md) |
+| Archived chats | `archived-chats-button` | | [`ArchivedChats`](ArchivedChats.md) |
 | Dark Mode | `dark-mode-button` | Default, Light or Dark | Theme sheet |
 | Password | `change-password-button` | Dots, read as "Hidden" | Dialog |
 
@@ -132,7 +133,7 @@ Opens camera to take new photo.
 2. Calls the `delete-account` Edge Function, which deletes the profile, the auth user and this account's conversation records.
 3. Removes this account's keys, saved chats, PIN and login card from the phone.
 
-Messages, reactions and attachments stay on the server. They are encrypted and this account's keys are gone.
+This account's messages are deleted with its profile. The other people keep their chats and their own messages; a 1-1 chat moves to their [Archived chats](ArchivedChats.md). Attachment files stay on the server, encrypted, and this account's keys are gone.
 
 ## Error Handling
 - **Alert Dialogs**: Shows error alerts for failed operations

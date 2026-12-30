@@ -652,3 +652,7 @@ See progress.md (2026-09-26). To verify on a new APK:
 ## CI fixes from 2026-12-30: need a CI run
 - Commit `plugins/` together with `app.json` (prebuild fails without it), push, and check that `delete-chat` and `login-errors` pass.
 - If no GWP-ASan crash shows up over several runs, the setup retry in `run-maestro.sh` can go.
+
+## Archived chats (2026-12-30): not live yet
+- Rollout steps are in need-action.md. Then check on a device: marked chats are gone from Chats, the archive opens one read-only and deletes one, normal chats still send.
+- `documentation/` is updated. When the migration is live, remove "not applied to the live project yet" from `documentation/supabase/README.md`.

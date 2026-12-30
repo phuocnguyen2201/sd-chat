@@ -3,7 +3,7 @@
 -- can't change anything.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 create schema tests;
 grant usage on schema tests to authenticated, anon;
@@ -29,6 +29,9 @@ select ok(
 select ok(
   not has_column_privilege('authenticated', 'public.conversations', 'epoch', 'update'),
   'authenticated cannot update epoch');
+select ok(
+  not has_column_privilege('authenticated', 'public.conversations', 'peer_deleted_at', 'update'),
+  'authenticated cannot archive a chat for someone else');
 select ok(
   not has_table_privilege('authenticated', 'public.conversations', 'insert'),
   'authenticated cannot insert directly (the RPCs do it)');

@@ -50,6 +50,7 @@ async function getAuthedUser(req: Request): Promise<{ id: string } | null> {
  * conversation with it (security #12).
  *
  * - The caller's participant rows go. Everyone else stays in the chat.
+ * - 1-1 chats are marked, so the app can archive them for the person who is left.
  * - A conversation is deleted only once nobody is left in it. Its messages go
  *   with it (cascade), and nobody else can see them any more.
  * - `created_by` is left pointing at the deleted account (it has no foreign
@@ -78,6 +79,20 @@ async function leaveConversations(userId: string): Promise<void> {
   if (participantError) throw participantError;
   const conversationIds: string[] = participantRows?.map((row) => row.conversation_id) ?? [];
 
+  // Before the rows below go: a failed attempt can then be tried again. The app
+  // archives these chats for the person who is left (peer_deleted_at).
+  const candidateIds = [...new Set([...conversationIds, ...ownedIds])];
+  if (candidateIds.length > 0) {
+    const { error: markError } = await db
+      .from("conversations")
+      .update({ peer_deleted_at: new Date().toISOString() })
+      .in("id", candidateIds)
+      .not("is_group", "is", true)
+      .is("peer_deleted_at", null);
+
+    if (markError) throw markError;
+  }
+
   if (conversationIds.length > 0) {
     const { error: leaveError } = await db
       .from("conversation_participants")
@@ -88,8 +103,7 @@ async function leaveConversations(userId: string): Promise<void> {
   }
 
   // Conversations this account was in or created (it may have left those
-  // already) that still have a member stay exactly as they are.
-  const candidateIds = [...new Set([...conversationIds, ...ownedIds])];
+  // already) that still have a member stay.
   let stillPopulated = new Set<string>();
   if (candidateIds.length > 0) {
     const { data: remaining, error: remainingError } = await db

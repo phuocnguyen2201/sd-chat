@@ -55,6 +55,14 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 - **Forward**: Long-press a message to forward text or file/image references. The Forward dialog is a native modal; selected people get a check mark.
 - **Who reacted**: Tap a reaction to see the name.
 
+### Archived Chats
+With the `archived` param, set by [Archived chats](../ArchivedChats.md), the room is read-only:
+- The input bar is replaced by "This account was deleted. You can't send messages here."
+- The long-press menu and the **Message options** action are off.
+- An empty chat says "No messages".
+
+This is only in the app. The server still accepts messages from someone who is in the chat.
+
 ### Screen Readers
 - **Order**: header, the messages on screen from top to bottom, photo, emoji, file, message box, Send. Messages that are not on screen are skipped; scroll to reach them. See [Scrolling](#scrolling).
 - **Access media** moves focus to the photo button.
@@ -68,6 +76,7 @@ The Chat Room screen (`[room_id].tsx`) is the individual conversation interface 
 ### Route Parameters
 - `conversation_id`: The conversation ID
 - `displayName`: Other participant's display name
+- `archived`: `'1'` makes the room read-only
 - `public_key`: Sent by notifications but not used: the wrapper's key is looked up and checked against its pin instead
 
 The active conversation key is loaded through `SessionProvider` and `ConversationKeyManager`, rather than passed as `conversationKey` navigation data.

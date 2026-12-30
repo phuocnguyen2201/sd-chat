@@ -142,6 +142,11 @@ A field takes its name from `aria-label`, then `accessibilityLabel`, then the pl
 - With a screen reader on, only the messages on screen are read, from the top down. Without one, the list stays inverted.
 - The name in the header opens Chat Info.
 - Photo, emoji and file fold into "Access media" while typing and come back when it is pressed. Picking an emoji doesn't fold them. Send is always there.
+- An archived chat has no message box and no message menu.
+
+### `components/__tests__/archivedChats.test.tsx`: chats with deleted accounts
+- A marked chat is missing from Chats but still saved on the phone. A chat the other person only left shows "Left the chat".
+- The archive lists only marked chats, opens one read-only, and deletes one only after confirming.
 
 ### `components/__tests__/settings.test.tsx`: Settings and Security & Backup
 - Each row is one button with its name, value and hint, and the old Open / Edit / Change buttons and the switch are gone.

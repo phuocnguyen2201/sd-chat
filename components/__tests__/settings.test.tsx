@@ -58,6 +58,7 @@ beforeEach(() => {
 
 it.each([
   ['Security & Backup', undefined, 'Opens keys, biometrics and app PIN'],
+  ['Archived chats', undefined, 'Opens chats with deleted accounts'],
   ['Dark Mode', 'Default', 'Choose default, light or dark'],
   ['Display Name', 'Ana', 'Changes the name other people see'],
   ['Password', 'Hidden', 'Changes your password'],

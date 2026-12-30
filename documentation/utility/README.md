@@ -12,6 +12,8 @@ utility/
 ├── messages.ts                      # API functions for all database operations
 ├── announce.ts                      # Says a message through VoiceOver / TalkBack
 ├── overlayAccessibility.ts          # Hides the screen behind dialogs from screen readers, moves focus, tells if one is on
+├── leaveChat.ts                     # Leaves a chat and removes its key and messages from the phone
+├── shortTime.ts                     # Time of a message from today, or the date of an older one
 ├── emojiSearch.ts                   # Emoji search over constants/emojis.json (generated from emojibase-data 18, MIT)
 ├── auth/
 │   ├── passwordReset.ts             # Forgot password: emailed code, then a new password
@@ -98,7 +100,7 @@ Conversation management:
 - `storeConversationKey()`: Store encrypted conversation key
 - `getWrappedKeyRecipient()`: Get wrapped key for recipient
 - `getWrappedKeyCurrent()`: Get wrapped key for current user
-- `leaveConversation(conversationId, userId)`: Deletes the current user's own `conversation_participants` row only — removes the chat from their list without touching the other participant's copy or message history (not a delete-for-everyone). Used by the Chat screen's long-press "Delete chat" action.
+- `leaveConversation(conversationId, userId)`: Deletes the current user's own `conversation_participants` row only — removes the chat from their list without touching the other participant's copy or message history (not a delete-for-everyone). Screens call it through [`leaveChat()`](#leavechatts).
 
 #### `messageAPI`
 Message operations:
@@ -109,7 +111,7 @@ Message operations:
 #### `realtimeAPI`
 Real-time subscriptions:
 - `subscribeToMessages()`: Subscribe to new messages in conversation
-- `subscribeToConversations()`: Subscribe to new conversations, renames and avatar changes. `onConnectionChange(connected)` reports when realtime connects or drops, so the caller can load what it missed
+- `subscribeToConversations()`: Subscribe to new conversations, renames, avatar changes and chats that get archived (`peer_deleted_at`). `onConnectionChange(connected)` reports when realtime connects or drops, so the caller can load what it missed
 - `subscribeToConversationRow()`: Subscribe to one conversation's name and avatar
 
 #### `channelsAndUsersAPI`
@@ -410,6 +412,9 @@ Same rules as notification previews: only keys already on this phone, no network
 - Also gets each chat's conversation key and pins its senders' keys, so the chat can be read offline.
 - Never prompts. A chat whose key is missing or changed is skipped, and the normal warning shows when it's opened.
 - Skips chats that are already up to date, and stops at the first failed fetch.
+
+### `leaveChat.ts`
+**Export**: `leaveChat(userId, conversationId)`. Used by "Delete chat" in Chats and in Archived chats. Leaves the chat on the server, then removes its key and saved messages from the phone. Throws if the server refuses, and then nothing is removed from the phone.
 
 ### `announce.ts`
 **Export**: `announce(message)`. Says something through VoiceOver or TalkBack, after what is being read. For text that shows on screen, use `components/StatusText` instead: it announces on iOS and is a live region on Android.

@@ -67,8 +67,10 @@ const ON_SCREEN = { viewAreaCoveragePercentThreshold: 10 };
  * No conversationKey passed through navigation params.
  */
 export default function ChatScreen() {
-  const { conversation_id, displayName: displayNameParam } = useLocalSearchParams<{
+  const { conversation_id, displayName: displayNameParam, archived } = useLocalSearchParams<{
     conversation_id?: string;
+    /** Set for a chat whose other person deleted their account: read-only. */
+    archived?: string;
     displayName?: string;
     public_key?: string;
   }>();
@@ -98,6 +100,7 @@ export default function ChatScreen() {
     setCurrentConversation,
   } = useSession();
 
+  const insets = useSafeAreaInsets();
   const userId = user?.id ?? null;
 
   // Starts with what the phone has saved; the server's answer replaces it.
@@ -1043,6 +1046,7 @@ export default function ChatScreen() {
   // Long press can't be found with a screen reader, so the same menu is also a
   // custom action on the message.
   const messageOptionProps = (m: Message) => {
+    if (archived) return {};
     const isOpen = showReaction && activeMessage === m.id;
     return {
       accessibilityActions: [{ name: 'options', label: isOpen ? 'Close message options' : 'Message options' }],
@@ -1087,7 +1091,7 @@ export default function ChatScreen() {
         {messages.length === 0 ? (
           <Box className="flex-1 items-center mt-12">
             <Text className="text-gray-600 dark:text-gray-400 text-center">
-              No messages yet — start a conversation!
+              {archived ? 'No messages' : 'No messages yet — start a conversation!'}
             </Text>
           </Box>
         ) : (
@@ -1140,7 +1144,7 @@ export default function ChatScreen() {
                   accessible={false}
                   accessibilityElementsHidden={isOffScreen}
                   importantForAccessibility={isOffScreen ? 'no-hide-descendants' : 'no'}
-                  onLongPress={() => {
+                  onLongPress={archived ? undefined : () => {
                     setShowReaction(true);
                     setActiveMessage(m.id ?? '');
                   }}
@@ -1326,6 +1330,11 @@ export default function ChatScreen() {
           messagePreview = {getMessagePreview()}
         /> 
         {/* Input Bar */}
+        {archived ? (
+          <Text className="px-4 pt-3 text-center text-gray-600 dark:text-gray-400" style={{ paddingBottom: insets.bottom + 12 }}>
+            This account was deleted. You can't send messages here.
+          </Text>
+        ) : (
         <View onTouchStart={showReaction ? closeMessageActions : undefined}>
           <Composer
             editing={editing}
@@ -1338,6 +1347,7 @@ export default function ChatScreen() {
             isDarkMode={isDarkMode === 'dark'}
           />
         </View>
+        )}
       </Box>
     </KeyboardSpace>
   );

@@ -32,6 +32,8 @@ import { Conversation, UserProfile } from '@/utility/types/supabse';
 import { utilityFunction } from '@/utility/handleStorage';
 import { Button, ButtonText } from '@/components/ui/button';
 import { supabase } from '@/utility/connection';
+import { leaveChat } from '@/utility/leaveChat';
+import { shortTime } from '@/utility/shortTime';
 import { CONVERSATIONS_CACHE, createSnapshotTable, readCache, SnapShot, writeCache } from '@/utility/localstorage/snapshot';
 import { saveRecentChats } from '@/utility/localstorage/saveRecentChats';
 import { automationLocatorsDataState } from '@/constants/automationLocatorsDataState';
@@ -45,15 +47,6 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const USERS_BAR_LIMIT = 15;
-
-/** The time of a message from today, or the date of an older one. */
-function shortTime(iso?: string): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  return date.toDateString() === new Date().toDateString()
-    ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-}
 
 /**
  * Chat Tab Screen
@@ -411,12 +404,13 @@ export default function Chat() {
           prevRooms.some((room) => room.id === newConversation.id) ? prevRooms : [newConversation, ...prevRooms]
         );
       },
-      // A member renamed the group or changed its avatar (#176).
+      // A member renamed the group or changed its avatar (#176), or the other
+      // person deleted their account.
       (updated) => {
         setListChatRooms((prevRooms) =>
           prevRooms.map((room) =>
             room.id === updated.id
-              ? { ...room, name: updated.name, avatar_url: updated.avatar_url }
+              ? { ...room, name: updated.name, avatar_url: updated.avatar_url, peer_deleted_at: updated.peer_deleted_at }
               : room
           )
         );
@@ -470,9 +464,11 @@ export default function Chat() {
   // Chat rooms: filter by participant name or last message
   const filteredChatRooms = useMemo<Conversation[]>(() => {
     if (!Array.isArray(listChatRooms)) return [];
-    if (searchQuery.trim() === '') return listChatRooms;
+    // The rest are in Settings > Archived chats.
+    const activeRooms = listChatRooms.filter((room) => !room.peer_deleted_at);
+    if (searchQuery.trim() === '') return activeRooms;
     const q = searchQuery.toLowerCase();
-    return listChatRooms.filter((room: any) => {
+    return activeRooms.filter((room: any) => {
       const p0 = room.conversation_participants?.[0]?.profiles?.displayname || '';
       const p1 = room.conversation_participants?.[1]?.profiles?.displayname || '';
       const participantName =
@@ -709,13 +705,9 @@ export default function Chat() {
     }
 
     try {
-      const { error } = await conversationAPI.leaveConversation(conversationId, userId);
-      if (error) throw error;
+      await leaveChat(userId, conversationId);
 
       setListChatRooms((rooms) => rooms.filter((room) => room.id !== conversationId));
-
-      ConversationKeyManager.clear(userId, conversationId);
-      await SnapShot.deleteSnapshotByConversationId(conversationId);
       fetchChatRooms(); // also takes it out of the list saved on the phone
     } catch (error) {
       console.error('Error deleting chat:', error);
@@ -834,7 +826,9 @@ export default function Chat() {
 
                   // Determine participant info
                   const participantNames =
-                    room.conversation_participants?.[1]?.profiles?.id == userId
+                    !is_group && (room.conversation_participants?.length ?? 0) < 2
+                      ? 'Left the chat'
+                      : room.conversation_participants?.[1]?.profiles?.id == userId
                       ? room.conversation_participants?.[0]?.profiles?.displayname
                       : room.conversation_participants?.[1]?.profiles?.displayname;
 

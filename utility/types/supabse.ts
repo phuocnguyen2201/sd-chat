@@ -165,6 +165,8 @@ export interface Conversation {
   created_at: string
   created_by: string
   avatar_url: string
+  /** Set when the other person of a 1-1 chat deleted their account: the chat is archived. */
+  peer_deleted_at?: string | null
   conversation_participants: Array<{
     profiles: Pick<UserProfile, 'id' | 'username' | 'displayname'| 'avatar_url'| 'files_profiles'>
   }>

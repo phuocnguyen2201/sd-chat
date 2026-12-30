@@ -1,5 +1,12 @@
 # Needs action (manual steps, in order)
 
+## Archived chats (2026-12-30)
+1. See which chats would be marked (read-only, SQL editor):
+   `select c.id, c.created_at from public.conversations c where c.is_group is not true and (select count(*) from public.conversation_participants cp where cp.conversation_id = c.id) = 1 and not exists (select 1 from public.profiles p where p.id = c.created_by);`
+2. Apply `supabase/migrations/20261230000000_conversations_peer_deleted.sql`.
+3. Only then: `supabase functions deploy delete-account`. Deployed before step 2, deleting an account fails.
+4. Ship the app.
+
 ## CI test inbox (2026-12-29)
 1. Sign up at testmail.app and copy the namespace and API key.
 2. GitHub → Settings → Secrets and variables → Actions: add `TESTMAIL_NAMESPACE` and `TESTMAIL_API_KEY`.

@@ -61,11 +61,16 @@ export const automationLocatorsDataState = {
         changePasswordButton: 'change-password-button',
         deleteAccountButton: 'delete-account-button',
         securityBackupButton: 'security-backup-button',
+        archivedChatsButton: 'archived-chats-button',
         manageKeysButton: 'manage-keys-button',
         logoutButton: 'logout-button',
         manageBiometricsButton: 'manage-biometrics-button',
         manageAppPinButton: 'manage-app-pin-button',
         switchAccountButton: 'switch-account-button',
+    },
+    archivedChatsScreen:{
+        chatRow: 'archived-chat-row',
+        deleteButton: 'archived-chat-delete-button',
     },
     chatScreen:{
         messageInput: 'message-input',

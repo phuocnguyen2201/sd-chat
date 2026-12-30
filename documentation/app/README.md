@@ -22,6 +22,7 @@ This folder documents the current Expo Router application under `app/`.
 | `/CompleteProfile` | `CompleteProfile.tsx` | Complete display name and avatar |
 | `/tabs/(tabs)/Chat` | `tabs/(tabs)/Chat.tsx` | Search users, open chats, and create groups |
 | `/tabs/(tabs)/Settings` | `tabs/(tabs)/Settings.tsx` | Profile, account, theme, and security settings |
+| `/tabs/ArchivedChats` | `tabs/ArchivedChats.tsx` | Chats with deleted accounts: read or delete |
 | `/tabs/msg/[room_id]` | `tabs/msg/[room_id].tsx` | Encrypted conversation room |
 | `/tabs/msg/ChatRoomEditing` | `tabs/msg/ChatRoomEditing.tsx` | Chat Info: shared images and files, group details |
 | `/tabs/managekeys/SecurityBackup` | `tabs/managekeys/SecurityBackup.tsx` | Keys, biometrics and app PIN |

@@ -1,5 +1,13 @@
 # Progress Log
 
+## 2026-12-30: archived chats
+- 1-1 chats whose other person deleted their account leave Chats and are listed in Settings > Archived chats (`app/tabs/ArchivedChats.tsx`): read-only, or deleted for good.
+- The mark is `conversations.peer_deleted_at` (migration `20261230000000`), because the deleted person's participant row is gone. `delete-account` sets it before it removes the rows; clients can't change it.
+- Existing chats are marked only where the creator's account is gone. In chats the remaining person started, the server can't tell a deleted account from a deleted chat; those show as "Left the chat" in Chats.
+- Tests: Jest 320/320, pgTAP 196/196. Locally, the backfill marked only the right chats, and the real `delete-account` marked 1-1 chats started by either side and no others.
+- `documentation/` updated; new page `documentation/app/tabs/ArchivedChats.md`.
+- Not applied to the live project, not committed.
+
 ## 2026-12-30: two failures in CI run 52628890389
 - `delete-chat`: the group was renamed to "QA Group Chatimulator". The tap put the cursor in the middle of the old name and `eraseText` only deletes to its left. `rename-group-chat.yaml` now taps the right edge of the field.
 - `login-errors`: the app crashed at launch (GWP-ASan walking the Hermes stack, SIGSEGV). It can also happen on real Android 14+ phones. New config plugin `plugins/withGwpAsanOff.js` sets `android:gwpAsanMode="never"`; checked in the generated manifest only.

@@ -13,8 +13,8 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 - **Start New Chat**: Tap on any user to start or continue a conversation
 
 ### Conversation List
-- **Conversation Display**: Shows all conversations the user is part of
-- **Participant Information**: Displays the other participant's name and avatar
+- **Conversation Display**: Shows the conversations the user is part of, except 1-1 chats whose other person deleted their account. Those are in [Archived chats](ArchivedChats.md)
+- **Participant Information**: Displays the other participant's name and avatar. A 1-1 chat with nobody else in it shows "Left the chat": the other person deleted the chat, or deleted their account before the server kept a record of it
 - **Last Message Preview**: The last message, decrypted on the phone by `useChatPreviews()` (see [utility](../../utility/README.md#securedmessagechatpreviewts)). Your own messages start with "You: ", attachments show as "Photo" or "File". If the key isn't on this phone or the sender can't be verified, it says "Open the chat to read this message"
 - **Timestamp**: The last message's time if it was sent today, otherwise its date. A chat without messages uses the time it was created
 - **Empty State**: Shows a message when no conversations exist
@@ -36,7 +36,7 @@ The Chat tab is the main interface for viewing and managing conversations. It di
 - Tapping elsewhere on the screen (a `Pressable` wrapping the whole tab) or tapping the same row again clears the selection.
 - Screen readers get the same thing as a "Delete chat" action on the row, because a long press can't be found with one.
 - "Delete chat" opens a confirmation `AlertDialog` titled "Delete chat?" ("This removes the chat from your list. The other participant keeps their copy.").
-- On confirm, `handleDeleteChat()` calls `conversationAPI.leaveConversation(conversationId, userId)` (`utility/messages.ts`) — deletes only the current user's `conversation_participants` row, then removes the room from local state, clears its cached key (`ConversationKeyManager.clear`), deletes its saved messages (`SnapShot.deleteSnapshotByConversationId`), and fetches the list again so the saved list no longer has it. This is a leave-for-me action, not delete-for-everyone: the other participant's copy and the message history are untouched.
+- On confirm, `handleDeleteChat()` calls `leaveChat(userId, conversationId)` (`utility/leaveChat.ts`) — deletes only the current user's `conversation_participants` row, clears the chat's cached key and deletes its saved messages. The screen then removes the room from local state and fetches the list again so the saved list no longer has it. This is a leave-for-me action, not delete-for-everyone: the other participant's copy and the message history are untouched.
 - The delete-chat row's `testID` is `automationLocatorsDataState.homeScreen.deleteChatButton`.
 
 ### Push Notifications

@@ -233,6 +233,17 @@ PostgreSQL regex bounds stop at 255, so every size check below is `char_length(.
 
 pgTAP: `supabase/tests/pq_columns.test.sql` (29 checks).
 
+### Archived chats (`conversations.peer_deleted_at`)
+
+Migration `20261230000000_conversations_peer_deleted.sql` (**not applied to the live project yet**, 2026-12-30). The time the other person of a 1-1 chat deleted their account. Null for every other chat. The app hides marked chats from Chats and lists them in [Archived chats](../app/tabs/ArchivedChats.md).
+
+- **Why on `conversations`:** the deleted person's `conversation_participants` row, profile and messages are deleted, so nothing about them is left to mark.
+- **Who sets it:** the `delete-account` function, with the service role, before it removes the participant rows. A failed attempt can then be repeated. Clients can read it but have no UPDATE grant on it.
+- **Older chats:** the migration marks a 1-1 chat only when one participant is left and the creator's account is gone. In a chat the remaining person started, a deleted account looks the same as a deleted chat, so it isn't marked.
+- **Order:** apply the migration before deploying `delete-account`. Without the column, deleting an account fails.
+
+pgTAP: `supabase/tests/conversations_update.test.sql` checks that clients can't change it.
+
 ### Auth: sign-up and email confirmation
 
 - "Confirm email" is **on**. `signUp` returns no session until the email is confirmed, so the client can't insert into `profiles` (RLS `auth.uid() = id`).

@@ -30,10 +30,11 @@ jest.mock('@/utility/session/SessionProvider', () => ({
 }));
 const mockSetOptions = jest.fn();
 const mockPush = jest.fn();
+const mockParams: Record<string, string> = { conversation_id: 'room', displayName: 'Room' };
 jest.mock('expo-router', () => {
   const navigation = { setOptions: (options: unknown) => mockSetOptions(options), isFocused: () => true };
   return {
-    useLocalSearchParams: () => ({ conversation_id: 'room', displayName: 'Room' }),
+    useLocalSearchParams: () => mockParams,
     useRouter: () => ({ push: mockPush }),
     useNavigation: () => navigation,
   };
@@ -68,6 +69,7 @@ import ChatScreen from '@/app/tabs/msg/[room_id]';
 const readerOn = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled');
 
 beforeEach(() => {
+  delete mockParams.archived;
   mockMessages.length = 0;
   for (let i = 1; i <= 15; i++) {
     const sealed = MessageEncryption.encryptMessage(`m${i}`, mockKey);
@@ -167,4 +169,16 @@ it('groups photo, emojis and file, and folds them while typing', async () => {
   expect(buttons()).toEqual(['Access media', 'Send']);
   await fireEvent.changeText(input, '');
   expect(buttons()).toEqual([...media, 'Send']);
+});
+
+it('is read-only when the other account was deleted', async () => {
+  readerOn.mockResolvedValue(false);
+  mockParams.archived = '1';
+  await render(<ChatScreen />);
+  const message = await screen.findByText('m15');
+  expect(screen.getByText(/This account was deleted/)).toBeTruthy();
+  expect(screen.queryByTestId('message-input')).toBeNull();
+  expect(screen.getByLabelText('You: m15').props.accessibilityActions).toBeUndefined();
+  await fireEvent(message, 'longPress');
+  expect(screen.queryByTestId('edit-message-button')).toBeNull();
 });
