@@ -6,7 +6,7 @@ import { HStack } from '@/components/ui/hstack';
 import { supabase } from '@/utility/connection';
 import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Alert, View, Keyboard, StyleSheet, TextInput, ActivityIndicator, AccessibilityInfo, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { storageAPIs, utilityFunction, filesAPI } from '@/utility/handleStorage';
@@ -1457,8 +1457,9 @@ function Composer({
             { width: showMedia ? MEDIA_WIDTH : FOLDED_WIDTH, transitionProperty: 'width', transitionDuration: foldMs },
           ]}
         >
+          {/* No `exiting`: Reanimated keeps a leaving view mounted, and the next swap can then crash Android (addViewAt). */}
           {showMedia ? (
-            <Animated.View key="media" entering={FadeIn.duration(FOLD_MS)} exiting={FadeOut.duration(FOLD_MS)} style={composerStyles.mediaRow}>
+            <Animated.View key="media" entering={FadeIn.duration(FOLD_MS)} style={composerStyles.mediaRow}>
               <Pressable
                 ref={photoButton}
                 testID={automationLocatorsDataState.chatScreen.picturePickerButton}
@@ -1499,7 +1500,7 @@ function Composer({
               </Pressable>
             </Animated.View>
           ) : (
-            <Animated.View key="fold" entering={FadeIn.duration(FOLD_MS)} exiting={FadeOut.duration(FOLD_MS)}>
+            <Animated.View key="fold" entering={FadeIn.duration(FOLD_MS)}>
               <Pressable
                 testID={automationLocatorsDataState.chatScreen.accessMediaButton}
                 accessibilityRole="button"

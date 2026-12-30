@@ -1,5 +1,10 @@
 # Progress Log
 
+## 2026-12-30: four failures in CI run 52745699021
+- One crash. In `forward-cancel-then-send` the app died while typing (`addViewAt: failed to insert view`, index 1 of 0) in the button group of the message box. `delete-message`, `interactive-users` and `search-bar` don't launch the app, so they ran on the home screen and failed too.
+- Likely cause: the fade-out (Reanimated `exiting`) on those buttons, which keeps a removed view mounted. Removed it; the new buttons still fade in. Reanimated 4.3.3 fixes a related crash; we are on 4.3.1, the version Expo SDK 56 pins.
+- Not reproduced locally: 536 quick swaps on an emulator (dev build) without a crash. Not committed.
+
 ## 2026-12-30: archived chats
 - 1-1 chats whose other person deleted their account leave Chats and are listed in Settings > Archived chats (`app/tabs/ArchivedChats.tsx`): read-only, or deleted for good.
 - The mark is `conversations.peer_deleted_at` (migration `20261230000000`), because the deleted person's participant row is gone. `delete-account` sets it before it removes the rows; clients can't change it.
